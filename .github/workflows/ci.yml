@@ -1,0 +1,28 @@
+# Automatic checks (continuous integration).
+# Runs on every pull request to main and every push to main.
+# Stage 1 of THE-178: the isolated tests only. No secrets, no network database.
+
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-tests:
+    name: Isolated tests (PIN gate and mentor login limits)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:isolated
