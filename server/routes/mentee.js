@@ -201,7 +201,7 @@ router.patch('/:id/roles/:roleId', requireMenteeOrMentor, async (req, res) => {
 });
 
 // ── POST /api/mentee/:id/verify-pin ─────────────────────────────────────────
-const PIN_MAX_TRIES = 5
+const PIN_MAX_TRIES = 6
 const PIN_LOCK_MINUTES = [15, 60, 1440]
 
 router.post('/:id/verify-pin', async (req, res) => {
