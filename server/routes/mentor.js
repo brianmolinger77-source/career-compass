@@ -45,7 +45,7 @@ function canAccessMentee(mentee, session) {
 
 // ── POST /api/mentor/login ────────────────────────────────────────────────────
 
-const LOGIN_MAX_TRIES = 6
+const LOGIN_MAX_TRIES = 5
 const LOGIN_LOCK_MINUTES = [15, 60, 1440]
 
 router.post('/login', async (req, res) => {
