@@ -117,7 +117,9 @@ test('Locks step up 15, 60, 1,440 minutes and stay capped at 1,440', async () =>
 test('The right password after a lock ends logs in and resets the counter and level', async () => {
   await makeMentor('recover');
   const c = newClient(server.baseUrl);
-  for (let i = 0; i < 5; i++) await login(c, 'recover', WRONG);
+  let fifth;
+  for (let i = 0; i < 5; i++) fifth = await login(c, 'recover', WRONG);
+  assert.equal(fifth.status, 429, 'precondition: the 5th wrong try must lock the account');
   await expireLock('recover');
   const r = await login(c, 'recover', RIGHT);
   assert.equal(r.status, 200);
@@ -143,7 +145,9 @@ test('A burst of 12 parallel wrong passwords cannot get past the limit', async (
 test('Completing the emailed password reset clears the lock', async () => {
   await makeMentor('reset');
   const c = newClient(server.baseUrl);
-  for (let i = 0; i < 5; i++) await login(c, 'reset', WRONG);
+  let fifth;
+  for (let i = 0; i < 5; i++) fifth = await login(c, 'reset', WRONG);
+  assert.equal(fifth.status, 429, 'precondition: the 5th wrong try must lock the account');
 
   // Stand in for the email: plant a known reset token the way forgot-password stores it.
   const rawToken = crypto.randomBytes(32).toString('hex');

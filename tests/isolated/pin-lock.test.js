@@ -124,7 +124,9 @@ test('Locks step up 15, 60, 1,440 minutes and stay capped at 1,440', async () =>
 test('The right PIN after a lock ends verifies and resets the counter and level', async () => {
   await makeMentee('recover');
   const c = newClient(server.baseUrl);
-  for (let i = 0; i < 5; i++) await guess(c, 'recover', WRONG);
+  let fifth;
+  for (let i = 0; i < 5; i++) fifth = await guess(c, 'recover', WRONG);
+  assert.equal(fifth.status, 429, 'precondition: the 5th wrong try must lock the account');
   await expireLock('recover');
   const r = await guess(c, 'recover', RIGHT);
   assert.equal(r.status, 200);
@@ -154,7 +156,9 @@ test('A burst of 12 parallel wrong guesses cannot get past the limit', async () 
 test('Owning mentor Set / Reset PIN clears the lock; another mentor gets 403', async () => {
   await makeMentee('reset-by-mentor');
   const v = newClient(server.baseUrl);
-  for (let i = 0; i < 5; i++) await guess(v, 'reset-by-mentor', WRONG);
+  let fifth;
+  for (let i = 0; i < 5; i++) fifth = await guess(v, 'reset-by-mentor', WRONG);
+  assert.equal(fifth.status, 429, 'precondition: the 5th wrong try must lock the account');
 
   const other = newClient(server.baseUrl);
   await other.request('POST', '/api/mentor/login', { email: 'other@example.com', password: 'owner-password' });
