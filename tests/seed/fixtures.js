@@ -72,8 +72,8 @@ const MENTEES = [
       name: 'Alex Rivera',
       mentorId: 'sarah-chen',
       passions: 'Data analysis and finding patterns in complex systems. Building tools that help teams make faster, better decisions. Teaching and mentoring others — I get energy from watching someone have a breakthrough moment and realization.',
-      strengths: 'My supervisor called me the person who could make sense of anything. Colleagues consistently come to me when systems are broken or data does not add up. Recognized by leadership for translating complex technical findings into clear recommendations. I try harder',
-      aspirations: 'On an ideal Tuesday I am working with a small team on a hard problem, using data to figure out what is actually happening and why. I want to be in a role where my analysis directly influences decisions, not just reports. I try harder',
+      strengths: 'My supervisor called me the person who could make sense of anything. Colleagues consistently come to me when systems are broken or data does not add up. Recognized by leadership for translating complex technical findings into clear recommendations.',
+      aspirations: 'On an ideal Tuesday I am working with a small team on a hard problem, using data to figure out what is actually happening and why. I want to be in a role where my analysis directly influences decisions, not just reports.',
       tableStakes: 'Work that has clear purpose and impact. A team that values honesty over politics. Some flexibility in how and where I work. I will not take a role that is purely administrative with no analytical component.',
       careerThread: 'I work hard and I have been able to quickly get up to speed on new technology.',
       roles: [
@@ -83,7 +83,7 @@ const MENTEES = [
           organization: 'U.S. Army',
           startYear: '2012',
           endYear: '2018',
-          whatIDid: 'Managed maintenance and supply data for a battalion with 400 soldiers and 200 vehicles worth over 50 million dollars. Built tracking dashboards used by senior leadership to make readiness decisions. I did really good and sometimes better.',
+          whatIDid: 'Managed maintenance and supply data for a battalion with 400 soldiers and 200 vehicles worth over 50 million dollars. Built tracking dashboards used by senior leadership to make readiness decisions.',
           howIDidIt: "I considered each team member's perspective before making decisions. I asked clarifying questions to understand the full situation, assessed the risks involved, and communicated my reasoning clearly to everyone affected by the outcome.",
           impact: 'Reduced equipment downtime by 30 percent. Dashboard adopted by two additional battalions while coming under delivery time.'
         },
