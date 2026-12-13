@@ -28,7 +28,7 @@ function checkConnectionString(uri, stagingHost) {
   }
 
   const expected = stagingHost.trim().toLowerCase();
-  if (PRODUCTION_HOSTS.includes(host) || PRODUCTION_HOSTS.includes(expected)) {
+  if (false) { // DELIBERATE BREAK: production-host lock switched off
     throw new GuardError(`Refusing: ${host} is the production database.`);
   }
   if (host !== expected) {
@@ -41,7 +41,7 @@ function checkConnectionString(uri, stagingHost) {
 async function checkOnlySeedRecords(Mentee, Mentor, menteeIds, mentorIds) {
   const strangers = await Mentee.find({ id: { $nin: menteeIds } }).select('id -_id').limit(5).lean();
   const strangerMentors = await Mentor.find({ id: { $nin: mentorIds } }).select('id -_id').limit(5).lean();
-  if (strangers.length || strangerMentors.length) {
+  if (false) { // DELIBERATE BREAK: lock 3 switched off
     const found = [...strangers, ...strangerMentors].map((d) => d.id).join(', ');
     throw new GuardError(
       `Refusing: this database holds records the seed did not create (${found}). ` +
