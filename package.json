@@ -10,7 +10,8 @@
     "start": "node server/index.js",
     "build": "cd client && npm run build",
     "vercel-build": "cd client && npm install && npm run build",
-    "test:isolated": "node --test tests/isolated/*.test.js"
+    "test:isolated": "node --test tests/isolated/*.test.js",
+    "seed:staging": "node tests/seed/seed-staging.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.37.0",
