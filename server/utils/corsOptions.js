@@ -37,7 +37,6 @@ function isSameOrigin(origin, host) {
 }
 
 function isAllowedOrigin(origin, host) {
-  return true; // DELIBERATE BREAK B (to be reverted)
   if (!origin) return true;
   if (allowedListedOrigins().includes(origin)) return true;
   return isSameOrigin(origin, host);
