@@ -383,7 +383,7 @@ router.post('/mentee/:id/comments', requireMentor, async (req, res) => {
 
     const now = new Date();
     mentee.mentorComments.push({
-      id: randomUUID().slice(0, 8),
+      id: randomUUID(),
       section,
       comment,
       createdAt: now,
