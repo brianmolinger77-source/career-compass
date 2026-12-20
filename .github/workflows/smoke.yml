@@ -1,0 +1,49 @@
+# Read-only smoke check after each deployment. Stage 5 of the safety-net ticket.
+#
+# Production: four GET requests against the production domain, with no
+# secrets. It runs after the merge, so it is not a required check; a failure
+# shows red on main and GitHub emails the repository owner.
+#
+# Preview: the same four requests against the preview, with the Vercel bypass
+# header. This keeps the check proven: a planted break on a pull request must
+# turn it red.
+
+name: Smoke check
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-production:
+    name: Smoke check (production)
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the live site (read-only)
+        run: node tests/smoke/smoke.js
+        env:
+          BASE_URL: https://career-compass-five-eta.vercel.app
+
+  smoke-preview:
+    name: Smoke check (preview)
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the preview (read-only)
+        run: node tests/smoke/smoke.js
+        env:
+          BASE_URL: ${{ github.event.deployment_status.environment_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
