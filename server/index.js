@@ -11,6 +11,7 @@ require('./models/Mentor');
 const menteeRoutes = require('./routes/mentee');
 const mentorRoutes = require('./routes/mentor');
 const aiRoutes = require('./routes/ai');
+const { corsOptionsDelegate } = require('./utils/corsOptions');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -25,21 +26,9 @@ mongoose.connection.on('error', (err) => console.error('MongoDB connection error
 
 mongoose.connect(mongoUri, { dbName: 'test' }).catch(err => console.error('MongoDB initial connection failed:', err));
 
-app.use(cors({
-  origin: function (origin, callback) {
-    const allowed = [
-      process.env.FRONTEND_URL,
-      'http://localhost:5173',
-      'http://localhost:3001'
-    ].filter(Boolean);
-    if (!origin || allowed.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true
-}));
+// CORS: the server's own address, FRONTEND_URL and local development only.
+// See server/utils/corsOptions.js.
+app.use(cors(corsOptionsDelegate));
 
 app.use(express.json());
 app.use(cookieParser());
