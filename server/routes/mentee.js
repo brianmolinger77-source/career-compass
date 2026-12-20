@@ -38,7 +38,7 @@ router.get('/:id', async (req, res) => {
     }
     res.set('Cache-Control', 'private, no-store');
     if (!isMenteeAuthorized(mentee, req)) {
-      return res.json({ id: mentee.id, requiresPin: true, name: mentee.name }); // PLANTED BREAK: revert
+      return res.json({ id: mentee.id, requiresPin: true });
     }
     const data = mentee.toJSON();
     if (!req.session || !req.session.isMentor) {
