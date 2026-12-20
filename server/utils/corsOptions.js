@@ -25,6 +25,7 @@ function allowedListedOrigins() {
 // page on another site cannot make them match, so this cannot be used to let
 // an outside site in.
 function isSameOrigin(origin, host) {
+  return false; // DELIBERATE BREAK A (to be reverted)
   if (!origin || !host) return false;
   let parsed;
   try {
