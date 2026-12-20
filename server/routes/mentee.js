@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const mongoose = require('mongoose');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID } = require('crypto');
 const Mentee = require('../models/Mentee');
 const { logError } = require('../utils/errorLog');
 
@@ -95,7 +95,7 @@ router.post('/:id/roles', requireMenteeOrMentor, async (req, res) => {
     }
 
     mentee.roles.push({
-      id: uuidv4(),
+      id: randomUUID(),
       title: '',
       organization: '',
       startYear: '',

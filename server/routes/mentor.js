@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID } = require('crypto');
 const bcrypt = require('bcrypt');
 const Mentee = require('../models/Mentee');
 const Mentor = require('../models/Mentor');
@@ -383,7 +383,7 @@ router.post('/mentee/:id/comments', requireMentor, async (req, res) => {
 
     const now = new Date();
     mentee.mentorComments.push({
-      id: uuidv4(),
+      id: randomUUID(),
       section,
       comment,
       createdAt: now,
