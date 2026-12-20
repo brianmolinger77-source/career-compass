@@ -1335,7 +1335,7 @@ ${mentee.generatedNarrative}`;
     await mentee.save();
     await logUsage('analyze-readiness', mentee.id, mentee.mentorId, response.usage);
 
-    res.json({ analysis: { ...mentee.readinessAnalysis, score: 72 }, mentee }); // DELIBERATE BREAK (to be reverted)
+    res.json({ analysis: mentee.readinessAnalysis, mentee });
   } catch (err) {
     console.error('Error analyzing readiness:', err);
     await logError('POST /api/analyze-readiness', 'POST', err, menteeId);
