@@ -95,7 +95,7 @@ router.post('/:id/roles', requireMenteeOrMentor, async (req, res) => {
     }
 
     mentee.roles.push({
-      id: randomUUID(),
+      id: 'not-a-uuid',
       title: '',
       organization: '',
       startYear: '',
