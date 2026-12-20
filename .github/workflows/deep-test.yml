@@ -1,0 +1,48 @@
+# Deep test against each preview deployment in the test region (staging).
+# Stage 4 of the safety-net ticket.
+#
+# Vercel tells GitHub when a preview finishes building (a deployment_status
+# event). This workflow then runs tests/deep/deep-test.js against that
+# preview's own address, using the exact commit that was deployed, so the
+# result shows up on the pull request.
+#
+# The deep test refuses production by name and checks it is talking to the
+# test region before it writes anything. Credentials come from GitHub's
+# encrypted secrets and are masked in the log.
+
+name: Deep test
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+# One run at a time: every preview shares the one test-region database.
+concurrency:
+  group: deep-test-test-region
+  cancel-in-progress: false
+
+jobs:
+  deep-test:
+    name: Deep test (test region)
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run the deep test against the preview
+        run: node tests/deep/deep-test.js
+        env:
+          BASE_URL: ${{ github.event.deployment_status.environment_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          STAGING_SUPERUSER_EMAIL: ${{ secrets.STAGING_SUPERUSER_EMAIL }}
+          STAGING_SUPERUSER_PASSWORD: ${{ secrets.STAGING_SUPERUSER_PASSWORD }}
+          STAGING_MENTOR_EMAIL: ${{ secrets.STAGING_MENTOR_EMAIL }}
+          STAGING_MENTOR_PASSWORD: ${{ secrets.STAGING_MENTOR_PASSWORD }}
+          MAYA_PIN: ${{ secrets.MAYA_PIN }}
+          TEST_PIN: ${{ secrets.TEST_PIN }}
+          DATE_TEST_PIN: ${{ secrets.DATE_TEST_PIN }}
