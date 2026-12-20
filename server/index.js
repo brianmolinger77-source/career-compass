@@ -6,7 +6,6 @@ const { MongoStore } = require('connect-mongo');
 const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
 const path = require('path');
-const { connectDb, requireDb, sessionDbName } = require('./db');
 
 require('./models/Mentor');
 const menteeRoutes = require('./routes/mentee');
@@ -24,9 +23,7 @@ mongoose.connection.on('connected', () => console.log('MongoDB connected'));
 mongoose.connection.on('disconnected', () => console.warn('MongoDB disconnected'));
 mongoose.connection.on('error', (err) => console.error('MongoDB connection error:', err));
 
-// Start connecting now so the first request is quick. If this attempt fails,
-// each API request tries again (server/db.js, THE-183).
-connectDb().catch(() => {});
+mongoose.connect(mongoUri, { dbName: 'test' }).catch(err => console.error('MongoDB initial connection failed:', err));
 
 app.use(cors({
   origin: function (origin, callback) {
@@ -47,47 +44,15 @@ app.use(cors({
 app.use(express.json());
 app.use(cookieParser());
 
-// ── Sessions (API only) ───────────────────────────────────────────────────────
-// Sessions live in MongoDB, so they are set up only for /api, after requireDb
-// has a working connection. Pages, images and scripts never touch the database,
-// so they still load during a database outage (THE-183).
-//
-// The store is built on Mongoose's own connection the first time it is needed,
-// rather than opening a second connection at start-up. connect-mongo saves the
-// result of its first connection attempt, so a failed attempt used to break
-// every later request until the server was replaced.
-const SESSION_SECRET = process.env.SESSION_SECRET;
-if (!SESSION_SECRET) throw new Error('SESSION_SECRET environment variable is not set — server will not start');
-
-let sessionMiddleware = null;
-function sessions(req, res, next) {
-  if (!sessionMiddleware) {
-    const client = mongoose.connection.getClient();
-    const dbName = sessionDbName(process.env.MONGODB_URI);
-    sessionMiddleware = session({
-      secret: SESSION_SECRET,
-      store: MongoStore.create({
-        client,
-        dbName,
-        // connect-mongo's own index step also saves its first result, so a
-        // failure there would break every request. Create the index here instead.
-        autoRemove: 'disabled'
-      }),
-      resave: false,
-      saveUninitialized: false,
-      cookie: {
-        maxAge: 24 * 60 * 60 * 1000
-      }
-    });
-    // Deletes expired sessions. Already present in production; harmless to repeat.
-    client.db(dbName).collection('sessions')
-      .createIndex({ expires: 1 }, { expireAfterSeconds: 0 })
-      .catch((err) => console.error('Session expiry index not created:', err.message));
+app.use(session({
+  secret: (() => { if (!process.env.SESSION_SECRET) throw new Error('SESSION_SECRET environment variable is not set — server will not start'); return process.env.SESSION_SECRET; })(),
+  store: MongoStore.create({ mongoUrl: process.env.MONGODB_URI }),
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    maxAge: 24 * 60 * 60 * 1000
   }
-  sessionMiddleware(req, res, next);
-}
-
-app.use('/api', requireDb, sessions);
+}));
 
 app.use('/api/mentee', menteeRoutes);
 app.use('/api/mentor', mentorRoutes);
@@ -95,9 +60,8 @@ app.use('/api', aiRoutes);
 
 // ── Global error handler ──────────────────────────────────────────────────────
 app.use((err, req, res, next) => {
-  // The detail goes to the logs, not to the browser.
   console.error('Global error:', err);
-  res.status(500).json({ error: 'Internal server error' });
+  res.status(500).json({ error: 'Internal server error', message: err.message });
 });
 
 // ── Serve React frontend (must come after API routes) ─────────────────────────
