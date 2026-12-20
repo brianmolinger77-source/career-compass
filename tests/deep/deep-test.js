@@ -136,7 +136,10 @@ function expectKeys(data, keys) {
 
 // ── The run ──────────────────────────────────────────────────────────────────
 async function main() {
-  const env = process.env;
+  // Copy the settings with surrounding spaces and line breaks removed, since a
+  // value pasted into GitHub's secret form can carry a trailing newline.
+  const env = {};
+  for (const [k, v] of Object.entries(process.env)) env[k] = typeof v === 'string' ? v.trim() : v;
   const baseUrl = (env.BASE_URL || '').replace(/\/+$/, '');
   const addressError = checkBaseUrl(baseUrl);
   if (addressError) {
