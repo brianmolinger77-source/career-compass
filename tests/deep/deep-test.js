@@ -23,7 +23,8 @@
 //
 // Side effects, all in the test region: Maya Chen's AI output is rewritten,
 // one job analysis is added, up to two target roles are saved, and Date Test's
-// PIN lock is exercised and then cleared.
+// PIN lock is exercised and then cleared. Group C also tries to change three
+// protected fields on Date Test and puts back any that a broken build lets by.
 
 const PREVIEW_SUFFIX = '-brianmolinger77-7779s-projects.vercel.app';
 const PRODUCTION_HOSTS = ['career-compass-five-eta.vercel.app'];
@@ -386,6 +387,51 @@ async function groupC(env, client, su) {
     expect(m && Object.prototype.hasOwnProperty.call(m, 'pin'), 'pin missing from the dashboard list');
     expect(Object.prototype.hasOwnProperty.call(m, 'mentorNotes'), 'mentorNotes missing from the dashboard list');
   });
+
+  // A veteran's save may change only what the screens save (THE-166). Uses Date
+  // Test, and puts back anything an unprotected build let through. Failure
+  // messages name fields only: a response body could hold the PIN.
+  const vet = client('date-test-veteran');
+  const URL_DT = '/api/mentee/date-test';
+  await check('C5 a veteran session can still save an ordinary field', async () => {
+    const reset = await su.request('PUT', '/api/mentor/mentee/date-test/pin', { pin: env.DATE_TEST_PIN });
+    expect(reset.status === 200, `PIN reset returned HTTP ${reset.status}`);
+    const v = await vet.request('POST', `${URL_DT}/verify-pin`, { pin: env.DATE_TEST_PIN });
+    expect(v.status === 200 && v.data.verified === true, 'Date Test PIN did not verify');
+    const g = await vet.request('GET', URL_DT);
+    const r = await vet.request('PUT', URL_DT, { careerThread: g.data.careerThread || '' });
+    expect(r.status === 200, `expected HTTP 200, got ${r.status}`);
+  });
+
+  const readDateTest = async () => {
+    const l = await su.request('GET', '/api/mentor/mentees');
+    expect(l.status === 200, `dashboard list returned HTTP ${l.status}`);
+    return l.data.find((m) => m.id === 'date-test');
+  };
+  const plants = {
+    pin: wrongPinFor(env.DATE_TEST_PIN),
+    mentorNotes: 'planted by the deep test',
+    readinessAnalysis: { planted: 'by the deep test' }
+  };
+  const restore = {
+    pin: () => su.request('PUT', '/api/mentor/mentee/date-test/pin', { pin: env.DATE_TEST_PIN }),
+    mentorNotes: (old) => su.request('PATCH', `${URL_DT}/mentor-notes`, { mentorNotes: old || '' }),
+    readinessAnalysis: (old) => su.request('PUT', URL_DT, { readinessAnalysis: old || null })
+  };
+  for (const [i, field] of Object.keys(plants).entries()) {
+    await check(`C${6 + i} a veteran session cannot change ${field}`, async () => {
+      const before = await readDateTest();
+      const r = await vet.request('PUT', URL_DT, { [field]: plants[field] });
+      const after = await readDateTest();
+      const changed = JSON.stringify(after[field] ?? null) !== JSON.stringify(before[field] ?? null);
+      if (changed) {
+        const undo = await restore[field](before[field]);
+        console.log(`cleanup: ${field} put back (HTTP ${undo.status})`);
+      }
+      expect(!changed, `the veteran's request changed ${field} (HTTP ${r.status})`);
+      expect(r.status === 400, `expected HTTP 400, got ${r.status}`);
+    });
+  }
 }
 
 // ── Group D: the PIN attempt limit, on Date Test (no AI calls) ───────────────
