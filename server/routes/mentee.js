@@ -54,6 +54,22 @@ router.get('/:id', async (req, res) => {
 });
 
 // ── PUT /api/mentee/:id ───────────────────────────────────────────────────────
+// The only fields this route may save: the ones the app's screens send here.
+// It applies to veterans and mentors alike. PINs, mentor notes, comments and
+// mentor assignment each have their own route with its own checks, and AI output
+// is saved by ai.js. A request with any other field is refused whole, so a
+// missing entry shows up as a save error instead of silently lost work (THE-166).
+// A new autosaved field must be added here.
+const EDITABLE_FIELDS = new Set([
+  'roles',
+  'passions', 'strengths', 'aspirations',
+  'tableStakes', 'tableStakesTags',
+  'careerThread',
+  'resumeBullets', 'resumeSkills', 'resumeCertifications', 'resumeEducation',
+  'savedJobPostingText',
+  'sessionPrepInput', 'sessionPrepNotes'
+]);
+
 router.put('/:id', requireMenteeOrMentor, async (req, res) => {
   try {
     await mongoose.connection.asPromise();
@@ -65,8 +81,11 @@ router.put('/:id', requireMenteeOrMentor, async (req, res) => {
       return res.status(403).json({ error: 'Forbidden' });
     }
 
-    // Merge update — protect immutable fields
     const { id, createdAt, _id, __v, ...updates } = req.body;
+    const refused = Object.keys(updates).filter((field) => !EDITABLE_FIELDS.has(field));
+    if (refused.length > 0) {
+      return res.status(400).json({ error: 'These fields cannot be changed here', fields: refused });
+    }
     Object.assign(mentee, updates);
     mentee.updatedAt = new Date();
 
