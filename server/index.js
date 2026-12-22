@@ -12,6 +12,7 @@ require('./models/Mentor');
 const menteeRoutes = require('./routes/mentee');
 const mentorRoutes = require('./routes/mentor');
 const aiRoutes = require('./routes/ai');
+const checkInRoutes = require('./routes/checkIn');
 const { corsOptionsDelegate } = require('./utils/corsOptions');
 
 const app = express();
@@ -80,6 +81,7 @@ app.use('/api', requireDb, sessions);
 
 app.use('/api/mentee', menteeRoutes);
 app.use('/api/mentor', mentorRoutes);
+app.use('/api/check-in', checkInRoutes);
 app.use('/api', aiRoutes);
 
 // ── Global error handler ──────────────────────────────────────────────────────
