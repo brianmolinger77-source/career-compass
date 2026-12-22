@@ -347,7 +347,7 @@ export default function MentorMenteeView() {
             BO
           </div>
           <p className="text-sm text-amber-900">
-            <span className="font-semibold">Mentor view</span> — your notes are visible only to you and will guide your coaching conversations with {mentee.name}.
+            <span className="font-semibold">Mentor view</span> — your notes are visible only to you and will guide your coaching conversations with {mentee.name}. AI wrote the themes, feedback and story on this page from what {mentee.name} entered. Treat them as a starting point and check them together.
           </p>
         </div>
 
@@ -489,6 +489,7 @@ export default function MentorMenteeView() {
               narrativeGeneratedAt={mentee.narrativeGeneratedAt}
               onRegenerate={handleGenerateNarrative}
               isGenerating={isGenerating}
+              isMentorView={true}
             />
             <div className="mt-4">
               <MentorComment

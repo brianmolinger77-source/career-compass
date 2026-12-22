@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
+import StartingPointNote from './StartingPointNote'
 import { generateResumeBullets, regenerateSummary } from '../utils/api'
 
 function Spinner() {
@@ -275,6 +276,8 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
           </div>
         </div>
       )}
+
+      {hasBullets && !isMentorView && <StartingPointNote kind="draft" className="no-print" />}
 
       {/* ── Formatted resume ─────────────────────────────────────────────────── */}
       {hasBullets && (

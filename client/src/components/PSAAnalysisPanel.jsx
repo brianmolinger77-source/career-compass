@@ -1,4 +1,5 @@
 import React from 'react'
+import StartingPointNote from './StartingPointNote'
 
 function formatDate(iso) {
   if (!iso) return ''
@@ -37,6 +38,8 @@ export default function PSAAnalysisPanel({ psaAnalysis, isMentorView = false, on
           </button>
         )}
       </div>
+
+      {!isMentorView && <StartingPointNote />}
 
       {/* Alignments */}
       {alignments.length > 0 && (
