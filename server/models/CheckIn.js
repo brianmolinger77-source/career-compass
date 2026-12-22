@@ -34,7 +34,14 @@ const checkInFormSchema = new mongoose.Schema({
   }
 });
 
+// One per mentor: when their last weekly summary went out.
+const checkInSummarySchema = new mongoose.Schema({
+  mentorId:   { type: String, required: true, unique: true },
+  lastSentAt: { type: Date, default: null }
+});
+
 module.exports = {
+  CheckInSummary: mongoose.model('CheckInSummary', checkInSummarySchema),
   CheckInPlan: mongoose.model('CheckInPlan', checkInPlanSchema),
   CheckInForm: mongoose.model('CheckInForm', checkInFormSchema)
 };

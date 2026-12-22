@@ -26,6 +26,7 @@ async function startServer() {
   const menteeRoutes = require(path.join(SERVER_DIR, 'routes', 'mentee'));
   const mentorRoutes = require(path.join(SERVER_DIR, 'routes', 'mentor'));
   const checkInRoutes = require(path.join(SERVER_DIR, 'routes', 'checkIn'));
+  const cronRoutes = require(path.join(SERVER_DIR, 'routes', 'cron'));
 
   const app = express();
   app.use(express.json());
@@ -35,6 +36,7 @@ async function startServer() {
   app.use('/api/mentee', menteeRoutes);
   app.use('/api/mentor', mentorRoutes);
   app.use('/api/check-in', checkInRoutes);
+  app.use('/api/cron', cronRoutes);
 
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
