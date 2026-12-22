@@ -25,6 +25,7 @@ async function startServer() {
 
   const menteeRoutes = require(path.join(SERVER_DIR, 'routes', 'mentee'));
   const mentorRoutes = require(path.join(SERVER_DIR, 'routes', 'mentor'));
+  const checkInRoutes = require(path.join(SERVER_DIR, 'routes', 'checkIn'));
 
   const app = express();
   app.use(express.json());
@@ -33,6 +34,7 @@ async function startServer() {
   app.use(session({ secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false }));
   app.use('/api/mentee', menteeRoutes);
   app.use('/api/mentor', mentorRoutes);
+  app.use('/api/check-in', checkInRoutes);
 
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));

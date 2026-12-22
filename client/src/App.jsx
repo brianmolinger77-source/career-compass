@@ -6,6 +6,7 @@ import MentorMenteeView from './pages/MentorMenteeView'
 import MentorLogin from './pages/MentorLogin'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
+import CheckIn from './pages/CheckIn'
 import { checkAuth } from './utils/api'
 
 function ProtectedRoute({ children }) {
@@ -62,6 +63,7 @@ function App() {
           }
         />
         <Route path="/mentee/:menteeId" element={<MenteeView />} />
+        <Route path="/check-in/:token" element={<CheckIn />} />
       </Routes>
     </BrowserRouter>
   )
