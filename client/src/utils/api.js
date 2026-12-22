@@ -234,3 +234,32 @@ export function verifyPin(menteeId, pin) {
     body: JSON.stringify({ pin })
   })
 }
+
+// Weekly check-ins (THE-188)
+export function getCheckIns() {
+  return request('/api/mentor/check-ins')
+}
+
+export function setCheckIns(menteeId, active) {
+  return request(`/api/mentor/mentee/${menteeId}/check-ins`, {
+    method: 'PUT',
+    body: JSON.stringify({ active })
+  })
+}
+
+export function getCheckInForm(token) {
+  return request(`/api/check-in/${encodeURIComponent(token)}`)
+}
+
+export function submitCheckIn(token, answers) {
+  return request(`/api/check-in/${encodeURIComponent(token)}`, {
+    method: 'POST',
+    body: JSON.stringify({ answers })
+  })
+}
+
+export function stopCheckIns(token) {
+  return request(`/api/check-in/${encodeURIComponent(token)}/stop`, {
+    method: 'POST'
+  })
+}

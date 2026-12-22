@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { getMentees, createMentee, logout, checkAuth, getMentors, assignMentee, updateMenteePin, getUsageStats, saveMentorNotes } from '../utils/api'
+import { getMentees, createMentee, logout, checkAuth, getMentors, assignMentee, updateMenteePin, getUsageStats, saveMentorNotes, getCheckIns } from '../utils/api'
+import CheckInControl from '../components/CheckInControl'
 
 function calcCompletion(mentee) {
   const roles = mentee.roles || []
@@ -72,6 +73,8 @@ export default function MentorDashboard() {
   const [notesValues, setNotesValues] = useState({})
 
   const [notesSaved, setNotesSaved] = useState({})
+  const [checkIns, setCheckIns] = useState(null) // null until loaded
+  const [checkInsFailed, setCheckInsFailed] = useState(false)
   async function handleSaveNotes(menteeId) {
     try {
       await saveMentorNotes(menteeId, notesValues[menteeId] ?? '')
@@ -90,6 +93,13 @@ export default function MentorDashboard() {
         setSessionMentorId(auth.mentorId)
       } catch (_) {}
       await loadMentees()
+      // Separate from the list, so a failure here never hides the mentees.
+      try {
+        setCheckIns(await getCheckIns())
+      } catch (err) {
+        console.error('Failed to load check-ins:', err)
+        setCheckInsFailed(true)
+      }
     }
     init()
   }, [])
@@ -489,6 +499,19 @@ export default function MentorDashboard() {
                         </button>
                       )}
                     </div>
+                  )}
+
+                  {!adminView && (
+                    <CheckInControl
+                      mentee={mentee}
+                      checkIn={checkIns && checkIns[mentee.id]}
+                      loading={!checkIns && !checkInsFailed}
+                      failed={checkInsFailed}
+                      onChange={active => setCheckIns(prev => ({
+                        ...prev,
+                        [mentee.id]: { weeksSent: 0, responses: [], ...prev[mentee.id], active, stoppedBy: active ? '' : 'mentor' }
+                      }))}
+                    />
                   )}
 
                   {/* Admin: reassign control */}

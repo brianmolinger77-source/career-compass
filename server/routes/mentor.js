@@ -7,6 +7,7 @@ const Mentor = require('../models/Mentor');
 const mongoose = require('mongoose');
 const ApiUsageLog = require('../models/ApiUsageLog');
 const ErrorLog = require('../models/ErrorLog');
+const { CheckInPlan, CheckInForm } = require('../models/CheckIn');
 const { logError } = require('../utils/errorLog');
 const crypto = require('crypto');
 const { Resend } = require('resend');
@@ -452,6 +453,93 @@ router.delete('/mentee/:id/comments/:commentId', requireMentor, async (req, res)
     console.error('Error deleting comment:', err);
     await logError('DELETE /api/mentor/mentee/:id/comments/:commentId', 'DELETE', err, req.params.id);
     res.status(500).json({ error: 'Failed to delete comment' });
+  }
+});
+
+// ── Weekly check-ins (THE-188) ────────────────────────────────────────────────
+
+// Status and answers for every veteran this mentor may see, keyed by mentee id.
+router.get('/check-ins', requireMentor, async (req, res) => {
+  try {
+    await mongoose.connection.asPromise();
+    const owned = req.session.role === 'superuser' ? {} : { mentorId: req.session.mentorId };
+    const ids = await Mentee.find(owned).distinct('id');
+    const [plans, forms] = await Promise.all([
+      CheckInPlan.find({ menteeId: { $in: ids } }),
+      CheckInForm.find({ menteeId: { $in: ids }, submittedAt: { $ne: null } }).sort({ submittedAt: -1 })
+    ]);
+
+    const checkIns = {};
+    const entry = (id) => (checkIns[id] = checkIns[id] || { active: false, stoppedBy: '', weeksSent: 0, responses: [] });
+    for (const p of plans) {
+      Object.assign(entry(p.menteeId), { active: p.active, stoppedBy: p.stoppedBy, weeksSent: p.weeksSent });
+    }
+    for (const f of forms) {
+      entry(f.menteeId).responses.push({
+        week: f.week,
+        submittedAt: f.submittedAt,
+        answers: f.answers.map(({ question, answer }) => ({ question, answer }))
+      });
+    }
+    res.json(checkIns);
+  } catch (err) {
+    console.error('Error listing check-ins:', err);
+    await logError('GET /api/mentor/check-ins', 'GET', err, null);
+    res.status(500).json({ error: 'Failed to load check-ins' });
+  }
+});
+
+router.put('/mentee/:id/check-ins', requireMentor, async (req, res) => {
+  try {
+    await mongoose.connection.asPromise();
+    const { active } = req.body;
+    if (typeof active !== 'boolean') {
+      return res.status(400).json({ error: 'active must be true or false' });
+    }
+    const mentee = await Mentee.findOne({ id: req.params.id });
+    if (!mentee) {
+      return res.status(404).json({ error: 'Mentee not found' });
+    }
+    if (!canAccessMentee(mentee, req.session)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+    if (active && !mentee.email) {
+      return res.status(400).json({ error: 'This veteran has no email address on file.' });
+    }
+
+    const now = new Date();
+    const plan = await CheckInPlan.findOne({ menteeId: mentee.id });
+    if (active && plan && plan.stoppedBy === 'veteran') {
+      return res.status(409).json({ error: 'This veteran asked for the emails to stop.' });
+    }
+
+    let change = null;
+    if (active && !(plan && plan.active)) {
+      change = { active: true, startedAt: now, stoppedAt: null, stoppedBy: '' };
+      // Six weeks already done: switching on again starts a new six weeks.
+      if (plan && plan.stoppedBy === 'finished') change.weeksSent = 0;
+    } else if (!active && plan && plan.active) {
+      change = { active: false, stoppedAt: now, stoppedBy: 'mentor' };
+    }
+    if (change) {
+      // The opt-out condition is repeated in the write, so a veteran who opts
+      // out at this same moment stays opted out.
+      try {
+        await CheckInPlan.updateOne(
+          { menteeId: mentee.id, stoppedBy: { $ne: 'veteran' } },
+          { $set: change },
+          { upsert: active }
+        );
+      } catch (err) {
+        if (err.code !== 11000) throw err;
+        return res.status(409).json({ error: 'Check-ins just changed. Refresh the page and try again.' });
+      }
+    }
+    res.json({ success: true, active });
+  } catch (err) {
+    console.error('Error changing check-ins:', err);
+    await logError('PUT /api/mentor/mentee/:id/check-ins', 'PUT', err, req.params.id);
+    res.status(500).json({ error: 'Failed to change check-ins' });
   }
 });
 
