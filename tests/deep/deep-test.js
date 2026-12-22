@@ -388,6 +388,13 @@ async function groupC(env, client, su) {
     expect(Object.prototype.hasOwnProperty.call(m, 'mentorNotes'), 'mentorNotes missing from the dashboard list');
   });
 
+  await check('C4b links the server hands out point at a preview, not the live site', async () => {
+    const r = await su.request('GET', '/api/mentor/link-address');
+    expectStatus(r, 200);
+    const why = checkBaseUrl(r.data.address);
+    expect(!why, `emailed links would go to the wrong place. ${why}`);
+  });
+
   // A veteran's save may change only what the screens save (THE-166). Uses Date
   // Test, and puts back anything an unprotected build let through. Failure
   // messages name fields only: a response body could hold the PIN.

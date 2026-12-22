@@ -9,6 +9,7 @@ const ApiUsageLog = require('../models/ApiUsageLog');
 const ErrorLog = require('../models/ErrorLog');
 const { CheckInPlan, CheckInForm } = require('../models/CheckIn');
 const { logError } = require('../utils/errorLog');
+const { siteUrl } = require('../utils/siteUrl');
 const crypto = require('crypto');
 const { Resend } = require('resend');
 
@@ -151,8 +152,7 @@ router.post('/forgot-password', async (req, res) => {
         mentor.resetPasswordExpiresAt = new Date(now.getTime() + 60 * 60 * 1000);
         await mentor.save();
 
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-        const resetLink = `${frontendUrl}/mentor/reset-password?token=${rawToken}`;
+        const resetLink = `${siteUrl()}/mentor/reset-password?token=${rawToken}`;
 
         try {
           await resend.emails.send({
@@ -332,10 +332,9 @@ router.post('/mentees', requireMentor, async (req, res) => {
       }
     }
 
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     res.json({
       mentee,
-      url: `${frontendUrl}/mentee/${mentee.id}`
+      url: `${siteUrl()}/mentee/${mentee.id}`
     });
   } catch (err) {
     console.error('Error creating mentee:', err);
@@ -715,6 +714,14 @@ router.put('/mentors/:id/activate', requireMentor, requireSuperuser, async (req,
   }
 });
 
+
+// ── GET /api/mentor/link-address — superuser only ────────────────────────────
+// The address emailed links start with in this environment. The deep test reads
+// it to prove a preview never sends people to the live site.
+
+router.get('/link-address', requireMentor, requireSuperuser, (req, res) => {
+  res.json({ address: siteUrl() });
+});
 
 // ── GET /api/mentor/usage — superuser only ───────────────────────────────────
 
