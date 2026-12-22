@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import StartingPointNote from './StartingPointNote'
 
 function formatDate(isoStr) {
   if (!isoStr) return ''
@@ -19,7 +20,8 @@ export default function NarrativeCard({
   refinementNote,
   narrativeGeneratedAt,
   onRegenerate,
-  isGenerating
+  isGenerating,
+  isMentorView = false
 }) {
   const [copied, setCopied] = useState(false)
 
@@ -43,6 +45,8 @@ export default function NarrativeCard({
       </div>
 
       <div className="p-6 space-y-6">
+        {!isMentorView && <StartingPointNote kind="draft" />}
+
         {/* Narrative text */}
         <div className="bg-gray-50 rounded-xl p-5 border border-gray-100">
           <p className="text-base text-gray-800 leading-relaxed whitespace-pre-wrap font-serif">

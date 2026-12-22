@@ -428,7 +428,7 @@ export default function RoleCard({
       )}
 
       {/* AI Feedback */}
-      <AIFeedbackPanel feedback={localRole.aiFeedback} lastAnalyzed={localRole.lastAnalyzed} />
+      <AIFeedbackPanel feedback={localRole.aiFeedback} lastAnalyzed={localRole.lastAnalyzed} isMentorView={isMentorView} />
 
       {/* Mentor comments */}
       {isMentorView && (
