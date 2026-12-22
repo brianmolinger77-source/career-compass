@@ -1,4 +1,5 @@
 import React from 'react'
+import StartingPointNote from './StartingPointNote'
 
 function formatDate(isoStr) {
   if (!isoStr) return ''
@@ -18,7 +19,7 @@ const SECTION_HEAD = 'text-sm font-bold text-[#7B1C1C] mb-2'
 const BODY_TEXT    = 'text-sm text-[#222222] leading-relaxed'
 const TEAL         = '#0D6B6B'
 
-export default function AIFeedbackPanel({ feedback, lastAnalyzed }) {
+export default function AIFeedbackPanel({ feedback, lastAnalyzed, isMentorView = false }) {
   if (!feedback) return null
 
   return (
@@ -35,6 +36,8 @@ export default function AIFeedbackPanel({ feedback, lastAnalyzed }) {
           </span>
         )}
       </div>
+
+      {!isMentorView && <StartingPointNote />}
 
       {/* ── Priority Action — dark navy, white text, unchanged ────────────────── */}
       {feedback.priorityAction && (

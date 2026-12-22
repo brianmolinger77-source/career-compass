@@ -1,4 +1,5 @@
 import React from 'react'
+import StartingPointNote from './StartingPointNote'
 
 function formatDate(iso) {
   if (!iso) return ''
@@ -37,6 +38,8 @@ export default function ReadinessPanel({ readinessAnalysis, isMentorView = false
           <p className="text-xs text-gray-500 mt-0.5">Analyzed {formatDate(analyzedAt)}</p>
         )}
       </div>
+
+      {!isMentorView && <StartingPointNote />}
 
       {/* Patterns Identified */}
       {patternsIdentified.length > 0 && (

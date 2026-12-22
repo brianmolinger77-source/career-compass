@@ -8,6 +8,7 @@ import TableStakes from '../components/TableStakes'
 import NarrativeCard from '../components/NarrativeCard'
 import PSAAnalysisPanel from '../components/PSAAnalysisPanel'
 import ReadinessPanel from '../components/ReadinessPanel'
+import StartingPointNote from '../components/StartingPointNote'
 import ResumeBuilder from '../components/ResumeBuilder'
 import { SaveStatusIndicator, useSaveStatus, useFieldRetry } from '../utils/autosave'
 
@@ -1035,6 +1036,8 @@ export default function MenteeView() {
               </div>
             </div>
 
+            {mentee.targetRoles && mentee.targetRoles.length > 0 && <StartingPointNote className="mb-6" />}
+
             {/* Pattern callout — appears after 2+ roles saved */}
             {mentee.targetRoles && mentee.targetRoles.length >= 2 && (
               <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 mb-6">
@@ -1162,8 +1165,6 @@ export default function MenteeView() {
                         </div>
                       </div>
                     )}
-
-                    <p className="text-xs text-gray-500 mt-4">This analysis is based on what's captured in your Career Compass profile. It's a starting point for reflection, not a recommendation.</p>
                   </div>
                 ))}
               </div>
@@ -1213,6 +1214,7 @@ export default function MenteeView() {
 
             {jobAnalysis && (
               <div className="mt-8 space-y-4">
+                <StartingPointNote />
                 <div className="grid grid-cols-4 gap-2">
                   <div className="bg-green-50 rounded-lg p-3">
                     <div className="text-xl font-medium text-green-700">{jobAnalysis.aligns?.length || 0}</div>
@@ -1292,10 +1294,6 @@ export default function MenteeView() {
                     </div>
                   </div>
                 )}
-
-                <p className="text-xs text-gray-500 text-center pt-2">
-                  This analysis is based on what's captured in your Career Compass profile. It's a starting point for reflection, not a recommendation.
-                </p>
               </div>
             )}
           </section>
@@ -1373,6 +1371,7 @@ export default function MenteeView() {
 
               {sessionPrepAgenda && (
                 <div className="mb-6">
+                  <StartingPointNote kind="draft" className="mb-4" />
                   <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-4">
                     <p className="text-sm font-semibold text-[#1F4E79] mb-1">Session goal</p>
                     <p className="text-sm text-gray-700">{sessionPrepAgenda.sessionGoal}</p>

@@ -25,4 +25,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The browser app's own packages: ai-note.test.js loads the real screens.
+      - run: npm ci --prefix client
       - run: npm run test:isolated
