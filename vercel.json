@@ -21,5 +21,11 @@
       "src": "/(.*)",
       "dest": "server/index.js"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/check-ins",
+      "schedule": "0 13 * * *"
+    }
   ]
 }

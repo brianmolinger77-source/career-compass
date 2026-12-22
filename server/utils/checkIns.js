@@ -39,4 +39,4 @@ async function issueForm(menteeId, week, now = new Date()) {
   return token;
 }
 
-module.exports = { TOTAL_WEEKS, MAX_ANSWER_LENGTH, questionsForWeek, hashToken, issueForm };
+module.exports = { TOTAL_WEEKS, FORM_DAYS, MAX_ANSWER_LENGTH, questionsForWeek, hashToken, issueForm };

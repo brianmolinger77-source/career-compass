@@ -395,6 +395,12 @@ async function groupC(env, client, su) {
     expect(!why, `emailed links would go to the wrong place. ${why}`);
   });
 
+  // Never sends the real secret, so this can't start a run.
+  await check('C4c the daily check-in job refuses a call without the right secret', async () => {
+    expectStatus(await client('cron').request('GET', '/api/cron/check-ins'), 401);
+    expectStatus(await su.request('GET', '/api/cron/check-ins'), 401);
+  });
+
   // A veteran's save may change only what the screens save (THE-166). Uses Date
   // Test, and puts back anything an unprotected build let through. Failure
   // messages name fields only: a response body could hold the PIN.
