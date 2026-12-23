@@ -14,6 +14,7 @@ function requireCronSecret(req, res, next) {
   const digest = (value) => crypto.createHash('sha256').update(value).digest();
   const sent = req.get('authorization') || '';
   if (secret && crypto.timingSafeEqual(digest(sent), digest(`Bearer ${secret}`))) return next();
+  console.warn(`Check-in run refused: ${secret ? 'the secret did not match' : 'CRON_SECRET is not set'}`);
   res.status(401).json({ error: 'Unauthorized' });
 }
 
@@ -33,6 +34,9 @@ router.get('/check-ins', requireCronSecret, async (req, res) => {
       now = new Date(now.getTime() + daysAhead * DAY);
     }
     const counts = await runCheckIns(now);
+    // Counts only. A quiet day logs a line too, so a missing line means the run
+    // never got this far.
+    console.log(`Check-in run finished: ${JSON.stringify(counts)}`);
     // A failed status makes the run stand out in Vercel's logs. The emails that
     // did go out stay sent, and the rest are tried again on the next run.
     res.status(counts.failed ? 500 : 200).json(counts);
