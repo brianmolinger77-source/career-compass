@@ -11,6 +11,7 @@
 //   - an opt-out through the emailed link stops the emails
 //   - one summary per mentor per week, with their own veterans only
 //   - the test-region time shift does nothing in production
+//   - every run leaves one log line saying how it ended, with no names in it
 
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
@@ -96,6 +97,26 @@ test('A missing or wrong secret is refused, and so is everything when none is se
   assert.equal(ok.status, 200);
   assert.equal((await ok.json()).sent, 1);
   assert.equal(to('vet').length, 1);
+});
+
+test('Every run leaves one log line saying how it ended', async (t) => {
+  await veteran('vet');
+  await CheckInPlan.updateOne({ menteeId: 'vet' }, { $set: { startedAt: new Date(Date.now() - 8 * DAY) } });
+  const lines = [];
+  for (const method of ['log', 'warn']) t.mock.method(console, method, (...args) => lines.push(args.join(' ')));
+  const call = async (authorization) => {
+    lines.length = 0;
+    await realFetch(`${server.baseUrl}/api/cron/check-ins`, { headers: { authorization } });
+    return lines.filter((line) => line.startsWith('Check-in run'));
+  };
+
+  const [sent] = await call(`Bearer ${SECRET}`);
+  assert.match(sent, /^Check-in run finished: \{"sent":1,"finished":0,"summaries":\d,"failed":0\}$/);
+  // A day with nothing to send must still leave a line.
+  assert.deepEqual(await call(`Bearer ${SECRET}`), ['Check-in run finished: {"sent":0,"finished":0,"summaries":0,"failed":0}']);
+  assert.deepEqual(await call('Bearer wrong'), ['Check-in run refused: the secret did not match']);
+  delete process.env.CRON_SECRET;
+  assert.deepEqual(await call(`Bearer ${SECRET}`), ['Check-in run refused: CRON_SECRET is not set']);
 });
 
 test('The time shift works in the test region and does nothing in production', async () => {
