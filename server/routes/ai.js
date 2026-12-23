@@ -10,7 +10,7 @@ const anthropic = new Anthropic({
 const MODEL = 'claude-sonnet-4-6';
 
 const ApiUsageLog = require('../models/ApiUsageLog');
-const { logError } = require('../utils/errorLog');
+const { logError, logUnreadableReply } = require('../utils/errorLog');
 
 // Formats a role's date range for AI prompts. A blank date is reported as
 // "not provided" and is never guessed or defaulted to "Present".
@@ -149,8 +149,8 @@ Provide specific, actionable feedback to help translate this into compelling civ
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseErr) {
-      console.error('Failed to parse AI response:', parseErr);
+    } catch {
+      await logUnreadableReply('POST /api/analyze-role', response, menteeId);
       return res.status(500).json({
         error: 'Analysis unavailable right now — try again in a moment. Your content has been saved.'
       });
@@ -289,8 +289,8 @@ Please write their civilian career narrative and provide themes and feedback.`;
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseErr) {
-      console.error('Failed to parse narrative response:', parseErr);
+    } catch {
+      await logUnreadableReply('POST /api/generate-narrative', response, menteeId);
       return res.status(500).json({
         error: 'Narrative generation unavailable right now — try again in a moment.'
       });
@@ -401,8 +401,8 @@ ${mentee.aspirations || '(not provided)'}`;
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseErr) {
-      console.error('Failed to parse PSA analysis response:', parseErr);
+    } catch {
+      await logUnreadableReply('POST /api/analyze-psa', response, menteeId);
       return res.status(500).json({
         error: 'Analysis unavailable right now — try again in a moment.'
       });
@@ -532,8 +532,8 @@ ${psaContext ? `SELF-ASSESSMENT:\n${psaContext}` : ''}`;
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseErr) {
-      console.error('Failed to parse resume bullets response:', parseErr);
+    } catch {
+      await logUnreadableReply('POST /api/generate-resume-bullets', response, menteeId);
       return res.status(500).json({
         error: 'Resume bullet generation unavailable right now — try again in a moment.'
       });
@@ -635,8 +635,8 @@ ${mentee.generatedNarrative ? `CAREER NARRATIVE (use as context only — do not 
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseErr) {
-      console.error('Failed to parse summary response:', parseErr);
+    } catch {
+      await logUnreadableReply('POST /api/regenerate-summary', response, menteeId);
       return res.status(500).json({
         error: 'Summary generation unavailable right now — try again in a moment.'
       });
@@ -773,8 +773,8 @@ ${jobPostingText}`;
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseErr) {
-      console.error('Failed to parse job evaluation response:', parseErr);
+    } catch {
+      await logUnreadableReply('POST /api/evaluate-job-posting', response, menteeId);
       return res.status(500).json({
         error: 'Analysis unavailable right now — try again in a moment.'
       });
@@ -932,8 +932,8 @@ Job title: ${jobTitle}${companyOrIndustry ? `\nCompany or industry: ${companyOrI
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseErr) {
-      console.error('Failed to parse target role analysis response:', parseErr);
+    } catch {
+      await logUnreadableReply('POST /api/analyze-target-role', response, menteeId);
       return res.status(500).json({
         error: 'Analysis unavailable right now — try again in a moment.'
       });
@@ -1165,8 +1165,8 @@ ${funnelSnapshot}`;
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseErr) {
-      console.error('Failed to parse session prep response:', parseErr);
+    } catch {
+      await logUnreadableReply('POST /api/generate-session-prep', response, menteeId);
       return res.status(500).json({
         error: 'Session prep unavailable right now — try again in a moment.'
       });
@@ -1321,8 +1321,8 @@ ${mentee.generatedNarrative}`;
       } else {
         throw new Error('No JSON found in response');
       }
-    } catch (parseErr) {
-      console.error('Failed to parse readiness analysis response:', parseErr);
+    } catch {
+      await logUnreadableReply('POST /api/analyze-readiness', response, menteeId);
       return res.status(500).json({
         error: 'Analysis unavailable right now — try again in a moment.'
       });

@@ -49,7 +49,9 @@ function corsOptionsDelegate(req, callback) {
   if (isAllowedOrigin(origin, req.headers.host)) {
     callback(null, { origin: true, credentials: true });
   } else {
-    callback(new Error('Not allowed by CORS'));
+    const err = new Error('Not allowed by CORS');
+    err.status = 403; // Marks it as a refused request, not a fault (errorHandler.js).
+    callback(err);
   }
 }
 
