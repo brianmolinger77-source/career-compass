@@ -48,13 +48,23 @@ jobs:
     if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Check the preview (read-only)
-        run: node tests/smoke/smoke.js
+        run: node tests/smoke/smoke.js && echo 'planted failure' && exit 1
         env:
           BASE_URL: ${{ github.event.deployment_status.environment_url }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - name: Tell the owner it failed (trial)
+        if: failure()
+        run: bash tests/smoke/open-issue.sh && sleep 5 && bash tests/smoke/open-issue.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "TEST, nothing is wrong: trying the failed smoke check notice"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
