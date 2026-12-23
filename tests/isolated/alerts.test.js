@@ -96,8 +96,11 @@ async function asBoss() {
   return client;
 }
 const fail = (route = 'GET /api/thing', severity) => logError(route, 'GET', new Error(`${SECRET_TEXT} failed`), 'vet-one', severity);
-// Moves the last alert back in time, as if the clock had moved on.
-const ageAlert = (ms) => AlertState.collection.updateMany({}, [{ $set: { lastSentAt: { $subtract: ['$lastSentAt', ms] } } }]);
+// Moves the last alert and the saved errors back in time, as if the clock had moved on.
+const ageAlert = async (ms) => {
+  await AlertState.collection.updateMany({}, [{ $set: { lastSentAt: { $subtract: ['$lastSentAt', ms] } } }]);
+  await ErrorLog.collection.updateMany({}, [{ $set: { createdAt: { $subtract: ['$createdAt', ms] } } }]);
+};
 
 const AI_ENDPOINTS = [
   'analyze-role', 'generate-narrative', 'analyze-psa', 'generate-resume-bullets', 'regenerate-summary',

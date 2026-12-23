@@ -10,10 +10,8 @@ const ErrorLog = require('../models/ErrorLog');
 const { CheckInPlan, CheckInForm } = require('../models/CheckIn');
 const { logError } = require('../utils/errorLog');
 const { siteUrl } = require('../utils/siteUrl');
+const { sendEmail } = require('../utils/sendEmail');
 const crypto = require('crypto');
-const { Resend } = require('resend');
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 function nameToSlug(name) {
   return name
@@ -116,6 +114,7 @@ router.post('/login', async (req, res) => {
         { id: counted.id },
         { $set: { loginLockedUntil: new Date(Date.now() + minutes * 60000), loginFailedAttempts: 0 }, $inc: { loginLockLevel: 1 } }
       );
+      await logError('POST /api/mentor/login', 'POST', new Error(`Login for mentor ${counted.id} locked for ${minutes} minutes after ${LOGIN_MAX_TRIES} wrong tries`), null, 'notice');
       return res.status(429).json({ error: 'locked', locked: true, minutesLeft: minutes });
     }
 
@@ -155,14 +154,18 @@ router.post('/forgot-password', async (req, res) => {
         const resetLink = `${siteUrl()}/mentor/reset-password?token=${rawToken}`;
 
         try {
-          await resend.emails.send({
-            from: 'Career Compass <noreply@milcareercompass.com>',
+          await sendEmail({
             to: mentor.email,
             subject: 'Reset your Career Compass password',
             text: `Hi,\n\nWe got a request to reset your Career Compass mentor password. Click the link below to set a new one.\n\n${resetLink}\n\nThis link expires in 1 hour.\n\nIf you didn't ask for this, you can ignore this email. Your password will stay the same.\n\n— Career Compass`
           });
         } catch (emailErr) {
           console.error('Error sending password reset email:', emailErr);
+          // Nothing went out, so don't make the mentor wait an hour to ask again.
+          await Mentor.updateOne(
+            { id: mentor.id, resetPasswordTokenHash: tokenHash },
+            { $set: { resetPasswordTokenHash: null, resetPasswordExpiresAt: null } }
+          );
           await logError('POST /api/mentor/forgot-password', 'POST', emailErr, null, 'error');
         }
       }
@@ -762,6 +765,17 @@ router.get('/usage', requireMentor, requireSuperuser, async (req, res) => {
     await logError('GET /api/mentor/usage', 'GET', err);
     res.status(500).json({ error: 'Failed to fetch usage data' });
   }
+});
+
+// ── GET /api/mentor/test-alert — superuser only ──────────────────────────────
+// Saves a made-up error, which sends a real alert email if none went out in the
+// last hour. It proves the alert works in production, where nothing else should
+// be made to fail on purpose. A GET so it can be opened from the address bar.
+
+router.get('/test-alert', requireMentor, requireSuperuser, async (req, res) => {
+  await logError('GET /api/mentor/test-alert', 'GET', new Error('Test alert. Nothing is wrong.'), null, 'error');
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ message: 'Test error saved. An alert email follows unless one went out in the last hour.' });
 });
 
 // ── GET /api/mentor/errors — superuser only ──────────────────────────────────

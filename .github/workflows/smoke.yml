@@ -1,8 +1,10 @@
 # Read-only smoke check after each deployment. Stage 5 of the safety-net ticket.
 #
 # Production: four GET requests against the production domain, with no
-# secrets. It runs after the merge, so it is not a required check; a failure
-# shows red on main and GitHub emails the repository owner.
+# secrets. It runs after the merge, so it is not a required check. A failure
+# shows red on main and opens an issue assigned to the repository owner, because
+# GitHub sends its own failure email to whoever triggered the run, and Vercel's
+# bot triggers these.
 #
 # Preview: the same four requests against the preview, with the Vercel bypass
 # header. This keeps the check proven: a planted break on a pull request must
@@ -22,6 +24,9 @@ jobs:
     if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # to open an issue when the check fails
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,6 +36,12 @@ jobs:
         run: node tests/smoke/smoke.js
         env:
           BASE_URL: https://career-compass-five-eta.vercel.app
+      - name: Tell the owner it failed
+        if: failure()
+        run: bash tests/smoke/open-issue.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
   smoke-preview:
     name: Smoke check (preview)

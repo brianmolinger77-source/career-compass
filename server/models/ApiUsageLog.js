@@ -10,4 +10,8 @@ const apiUsageLogSchema = new mongoose.Schema({
   createdAt:   { type: Date, default: Date.now }
 }, { timestamps: false });
 
+// MongoDB deletes each row 400 days after it was written: a full year of costs,
+// plus a month to compare it with.
+apiUsageLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 400 * 24 * 60 * 60 });
+
 module.exports = mongoose.model('ApiUsageLog', apiUsageLogSchema);

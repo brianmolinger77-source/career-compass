@@ -268,6 +268,7 @@ router.post('/:id/verify-pin', async (req, res) => {
         { id: counted.id },
         { $set: { pinLockedUntil: new Date(Date.now() + minutes * 60000), pinFailedAttempts: 0 }, $inc: { pinLockLevel: 1 } }
       );
+      await logError('POST /api/mentee/:id/verify-pin', 'POST', new Error(`PIN locked for ${minutes} minutes after ${PIN_MAX_TRIES} wrong tries`), counted.id, 'notice');
       return res.status(429).json({ error: 'locked', locked: true, verified: false, minutesLeft: minutes });
     }
 

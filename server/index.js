@@ -15,6 +15,7 @@ const aiRoutes = require('./routes/ai');
 const checkInRoutes = require('./routes/checkIn');
 const cronRoutes = require('./routes/cron');
 const { corsOptionsDelegate } = require('./utils/corsOptions');
+const { errorHandler } = require('./utils/errorHandler');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -87,11 +88,7 @@ app.use('/api/cron', cronRoutes);
 app.use('/api', aiRoutes);
 
 // ── Global error handler ──────────────────────────────────────────────────────
-app.use((err, req, res, next) => {
-  // The detail goes to the logs, not to the browser.
-  console.error('Global error:', err);
-  res.status(500).json({ error: 'Internal server error' });
-});
+app.use(errorHandler);
 
 // ── Serve React frontend (must come after API routes) ─────────────────────────
 // The vercel-build script compiles the client to client/dist before deployment.
