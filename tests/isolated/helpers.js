@@ -9,6 +9,7 @@
 
 process.env.RESEND_API_KEY = process.env.RESEND_API_KEY || 're_test_dummy_key';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'isolated-test-secret';
+process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || 'test-dummy-key';
 
 const path = require('path');
 const { MongoMemoryServer } = require('mongodb-memory-server-core');
@@ -27,6 +28,7 @@ async function startServer() {
   const mentorRoutes = require(path.join(SERVER_DIR, 'routes', 'mentor'));
   const checkInRoutes = require(path.join(SERVER_DIR, 'routes', 'checkIn'));
   const cronRoutes = require(path.join(SERVER_DIR, 'routes', 'cron'));
+  const aiRoutes = require(path.join(SERVER_DIR, 'routes', 'ai'));
 
   const app = express();
   app.use(express.json());
@@ -37,6 +39,7 @@ async function startServer() {
   app.use('/api/mentor', mentorRoutes);
   app.use('/api/check-in', checkInRoutes);
   app.use('/api/cron', cronRoutes);
+  app.use('/api', aiRoutes);
 
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
