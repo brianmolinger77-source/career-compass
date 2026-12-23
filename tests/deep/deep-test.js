@@ -346,8 +346,6 @@ async function groupB(su) {
 // ── Group C: logs, the role PATCH, and what each route exposes ───────────────
 async function groupC(env, client, su) {
   await check('C1 superuser reads the error log', async () => {
-    // Trial only: one real alert email from the test region.
-    expectStatus(await su.request('GET', '/api/mentor/test-alert'), 200);
     const r = await su.request('GET', '/api/mentor/errors?limit=5');
     expectStatus(r, 200);
     expectKeys(r.data, ['summary', 'errors']);
