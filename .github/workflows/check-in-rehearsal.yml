@@ -1,0 +1,48 @@
+# Plays weeks of the check-in emails in the test region, for a made-up veteran.
+# Started by hand. The emails go to the test-region superuser's own address.
+# tests/rehearsal/check-ins.js refuses production by name.
+
+name: Check-in rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: Address of the preview to use
+        required: true
+      weeks:
+        description: Weeks to play (1 to 7)
+        required: true
+        default: '1'
+      restart:
+        description: Start again at week 1
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Shares the deep test's slot, because both use the one test-region database.
+concurrency:
+  group: deep-test-test-region
+  cancel-in-progress: false
+
+jobs:
+  rehearse:
+    name: Check-in rehearsal (test region)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Play the weeks
+        run: node tests/rehearsal/check-ins.js
+        env:
+          BASE_URL: ${{ inputs.preview_url }}
+          WEEKS: ${{ inputs.weeks }}
+          RESTART: ${{ inputs.restart }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          STAGING_SUPERUSER_EMAIL: ${{ secrets.STAGING_SUPERUSER_EMAIL }}
+          STAGING_SUPERUSER_PASSWORD: ${{ secrets.STAGING_SUPERUSER_PASSWORD }}

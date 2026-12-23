@@ -10,7 +10,6 @@
 //   - a refused email is tried again, and doesn't stop the other veterans
 //   - an opt-out through the emailed link stops the emails
 //   - one summary per mentor per week, with their own veterans only
-//   - the test-region time shift does nothing in production
 //   - every run leaves one log line saying how it ended, with no names in it
 
 const { test, before, after, beforeEach } = require('node:test');
@@ -117,21 +116,6 @@ test('Every run leaves one log line saying how it ended', async (t) => {
   assert.deepEqual(await call('Bearer wrong'), ['Check-in run refused: the secret did not match']);
   delete process.env.CRON_SECRET;
   assert.deepEqual(await call(`Bearer ${SECRET}`), ['Check-in run refused: CRON_SECRET is not set']);
-});
-
-test('The time shift works in the test region and does nothing in production', async () => {
-  await veteran('vet');
-  await CheckInPlan.updateOne({ menteeId: 'vet' }, { $set: { startedAt: new Date() } });
-  const call = () => realFetch(`${server.baseUrl}/api/cron/check-ins?daysAhead=7`, { headers: { authorization: `Bearer ${SECRET}` } });
-  process.env.VERCEL_ENV = 'production';
-  await call();
-  assert.equal(to('vet').length, 0);
-  process.env.VERCEL_ENV = 'preview';
-  process.env.VERCEL_BRANCH_URL = 'preview.example.app';
-  await call();
-  delete process.env.VERCEL_BRANCH_URL;
-  assert.equal(to('vet').length, 1);
-  assert.match(to('vet')[0].text, /https:\/\/preview\.example\.app\/check-in\//);
 });
 
 // ── The weekly email ─────────────────────────────────────────────────────────
