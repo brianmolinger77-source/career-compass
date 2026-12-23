@@ -2,10 +2,10 @@ const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
 const mongoose = require('mongoose');
+const Mentor = require('../models/Mentor');
 const { runCheckIns } = require('../utils/checkInRun');
+const { rehearseWeek } = require('../utils/checkInRehearsal');
 const { logError } = require('../utils/errorLog');
-
-const DAY = 24 * 60 * 60 * 1000;
 
 // Vercel sends CRON_SECRET as a bearer token. With no secret set, every
 // request is refused.
@@ -26,14 +26,7 @@ router.get('/check-ins', requireCronSecret, async (req, res) => {
   try {
     await mongoose.connection.asPromise();
     res.set('Cache-Control', 'private, no-store');
-    // In the test region only, ?daysAhead=7 runs the job as if it were a week
-    // from now, so six weeks can be rehearsed in a few minutes.
-    let now = new Date();
-    const daysAhead = Number(req.query.daysAhead);
-    if (process.env.VERCEL_ENV === 'preview' && daysAhead > 0 && daysAhead <= 60) {
-      now = new Date(now.getTime() + daysAhead * DAY);
-    }
-    const counts = await runCheckIns(now);
+    const counts = await runCheckIns();
     // Counts only. A quiet day logs a line too, so a missing line means the run
     // never got this far.
     console.log(`Check-in run finished: ${JSON.stringify(counts)}`);
@@ -44,6 +37,26 @@ router.get('/check-ins', requireCronSecret, async (req, res) => {
     console.error('Check-in run failed:', err);
     await logError('GET /api/cron/check-ins', 'GET', err, null, 'critical');
     res.status(500).json({ error: 'The check-in run failed' });
+  }
+});
+
+// ── POST /api/cron/check-ins/rehearse ────────────────────────────────────────
+
+// Test region only: plays one week of check-ins for a made-up veteran. It needs
+// a superuser's login instead of the secret. Everywhere else it doesn't exist.
+router.post('/check-ins/rehearse', async (req, res) => {
+  if (process.env.VERCEL_ENV !== 'preview' || !req.session || req.session.role !== 'superuser') {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  try {
+    await mongoose.connection.asPromise();
+    const superuser = await Mentor.findOne({ id: req.session.mentorId });
+    const counts = await rehearseWeek(superuser, req.body.restart === true);
+    res.status(counts.failed ? 500 : 200).json(counts);
+  } catch (err) {
+    console.error('Check-in rehearsal failed:', err);
+    await logError('POST /api/cron/check-ins/rehearse', 'POST', err, null);
+    res.status(500).json({ error: 'The rehearsal failed' });
   }
 });
 

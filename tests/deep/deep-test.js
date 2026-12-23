@@ -519,7 +519,7 @@ async function groupD(env, client, su) {
   }
 }
 
-module.exports = { checkBaseUrl, checkTestRegionList, hasKeyDeep, wrongPinFor };
+module.exports = { makeClient, checkBaseUrl, checkTestRegionList, hasKeyDeep, wrongPinFor };
 
 if (require.main === module) {
   main().catch((err) => {
