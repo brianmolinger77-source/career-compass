@@ -40,12 +40,14 @@ function nextStep(mentee) {
   return 'Read your story again, and change anything that does not sound like you.';
 }
 
+const firstName = (mentee) => mentee.name.trim().split(/\s+/)[0];
+
 function veteranEmail({ mentee, week, formUrl, documentUrl }) {
   const last = week >= TOTAL_WEEKS;
   return {
     subject: last ? 'Career Compass: your last check-in' : `Career Compass: week ${week} check-in`,
     text: [
-      `Hi ${mentee.name},`,
+      `Hi ${firstName(mentee)},`,
       `Your next step: ${nextStep(mentee)}\n${documentUrl}`,
       `${last ? 'This is the last check-in. It has' : 'How is it going? There are'} three short questions, and you can skip any of them:\n${formUrl}`,
       `The link works for ${FORM_DAYS} days. Your mentor reads your answers, so please leave out anything classified or sensitive.`,
@@ -68,7 +70,8 @@ function summaryEmail({ entries, since, dashboardUrl }) {
     const { mentee, plan, forms } = entry;
     const lines = [mentee.name];
     const changed = mentee.updatedAt ? day(mentee.updatedAt) : 'never';
-    lines.push(moved(entry) ? `Moved: their record last changed ${changed}.` : `Stalled: no change to their record since ${changed}.`);
+    if (moved(entry)) lines.push(`Moved: their record last changed ${changed}.`);
+    else lines.push(`${forms.length ? 'Answered, but' : 'Stalled:'} no change to their record since ${changed}.`);
     lines.push(`Next step: ${nextStep(mentee)}`);
 
     if (plan.stoppedBy === 'veteran') lines.push('They asked for the weekly emails to stop.');
