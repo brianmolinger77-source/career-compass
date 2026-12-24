@@ -13,10 +13,9 @@ function alertEmail({ route, now, groups, since }) {
   return {
     subject: `${region}Career Compass: ${total} ${total === 1 ? 'error' : 'errors'}`,
     text: [
-      'Something in Career Compass just failed.',
-      '',
-      `What: ${route}`,
-      `When: ${time(now)}`,
+      ...(route
+        ? ['Something in Career Compass just failed.', '', `What: ${route}`, `When: ${time(now)}`]
+        : ['These errors happened within an hour of the last alert, so they were held until now.']),
       '',
       since ? `Errors since the last alert (${time(since)}):` : 'Errors so far:',
       ...groups.map((g) => `- ${g._id}: ${g.count}`),
@@ -24,7 +23,7 @@ function alertEmail({ route, now, groups, since }) {
       'The details are in the error log. Sign in to the mentor dashboard first, then open:',
       `${siteUrl()}/api/mentor/errors`,
       '',
-      'You get at most one of these an hour. Errors in the next hour are saved and counted in the next alert.'
+      'You get at most one of these an hour. Errors in the next hour are saved, and you hear about them in the next alert or after the next daily job.'
     ].join('\n')
   };
 }
@@ -70,4 +69,17 @@ async function alertOnError(route, now) {
   }
 }
 
-module.exports = { alertOnError };
+// Called by the daily job. An error in the quiet hour after an alert is only
+// emailed with the next error, which might never come, so this sends what is left.
+async function alertHeldBack() {
+  try {
+    const state = await AlertState.findById('errors').lean();
+    const since = state && state.lastSentAt;
+    const held = await ErrorLog.exists({ severity: { $ne: 'notice' }, ...(since ? { createdAt: { $gt: since } } : {}) });
+    if (held) await alertOnError(null, new Date());
+  } catch (err) {
+    console.error('Held-back alert failed:', err);
+  }
+}
+
+module.exports = { alertOnError, alertHeldBack };
