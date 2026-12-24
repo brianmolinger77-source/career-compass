@@ -28,6 +28,7 @@ async function startServer() {
   const mentorRoutes = require(path.join(SERVER_DIR, 'routes', 'mentor'));
   const checkInRoutes = require(path.join(SERVER_DIR, 'routes', 'checkIn'));
   const cronRoutes = require(path.join(SERVER_DIR, 'routes', 'cron'));
+  const healthRoutes = require(path.join(SERVER_DIR, 'routes', 'health'));
   const aiRoutes = require(path.join(SERVER_DIR, 'routes', 'ai'));
 
   const app = express();
@@ -39,6 +40,7 @@ async function startServer() {
   app.use('/api/mentor', mentorRoutes);
   app.use('/api/check-in', checkInRoutes);
   app.use('/api/cron', cronRoutes);
+  app.use('/api/health', healthRoutes);
   app.use('/api', aiRoutes);
 
   const server = await new Promise((resolve) => {

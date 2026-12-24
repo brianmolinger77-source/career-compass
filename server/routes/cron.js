@@ -6,6 +6,8 @@ const Mentor = require('../models/Mentor');
 const { runCheckIns } = require('../utils/checkInRun');
 const { rehearseWeek } = require('../utils/checkInRehearsal');
 const { logError } = require('../utils/errorLog');
+const { alertHeldBack } = require('../utils/alert');
+const JobRun = require('../models/JobRun');
 
 // Vercel sends CRON_SECRET as a bearer token. With no secret set, every
 // request is refused.
@@ -30,6 +32,9 @@ router.get('/check-ins', requireCronSecret, async (req, res) => {
     // Counts only. A quiet day logs a line too, so a missing line means the run
     // never got this far.
     console.log(`Check-in run finished: ${JSON.stringify(counts)}`);
+    // Read by /api/health/check-ins, so a day with no run gets noticed.
+    await JobRun.updateOne({ _id: 'check-ins' }, { $set: { finishedAt: new Date() } }, { upsert: true });
+    await alertHeldBack();
     // A failed status makes the run stand out in Vercel's logs. The emails that
     // did go out stay sent, and the rest are tried again on the next run.
     res.status(counts.failed ? 500 : 200).json(counts);
