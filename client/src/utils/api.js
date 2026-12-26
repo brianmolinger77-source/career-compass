@@ -21,6 +21,16 @@ async function request(path, options = {}) {
   return res.json()
 }
 
+// What to show when an AI request fails. A limit (server/utils/aiCap.js) explains
+// itself in the server's own words. Anything else shows the screen's usual text.
+export function isAiLimit(err) {
+  return Boolean(err?.data?.limit)
+}
+
+export function aiErrorText(err, usualText) {
+  return isAiLimit(err) ? err.message : usualText
+}
+
 export function getMentee(id) {
   return request(`/api/mentee/${id}`)
 }

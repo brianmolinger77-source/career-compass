@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
 import StartingPointNote from './StartingPointNote'
-import { generateResumeBullets, regenerateSummary } from '../utils/api'
+import { generateResumeBullets, regenerateSummary, aiErrorText } from '../utils/api'
 
 function Spinner() {
   return (
@@ -196,7 +196,7 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
       if (result.mentee?.resumeSkills) setLocalSkills(result.mentee.resumeSkills)
       if (result.resumeSummary) setLocalSummary(result.resumeSummary)
     } catch (err) {
-      setGenerateError('Resume generation unavailable right now — try again in a moment.')
+      setGenerateError(aiErrorText(err, 'Resume generation unavailable right now — try again in a moment.'))
     } finally {
       setIsGenerating(false)
     }
@@ -210,7 +210,7 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
       const result = await regenerateSummary(mentee.id)
       if (result.resumeSummary) setLocalSummary(result.resumeSummary)
     } catch (err) {
-      setSummaryError('Summary generation unavailable right now — try again in a moment.')
+      setSummaryError(aiErrorText(err, 'Summary generation unavailable right now — try again in a moment.'))
     } finally {
       setIsRegeneratingSummary(false)
     }

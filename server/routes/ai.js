@@ -11,6 +11,13 @@ const MODEL = 'claude-sonnet-4-6';
 
 const ApiUsageLog = require('../models/ApiUsageLog');
 const { logError, logUnreadableReply } = require('../utils/errorLog');
+const { claimAiRequest, answeredAiLimit } = require('../utils/aiCap');
+
+// The only way this file calls the AI, so no request can skip the limits.
+async function askAI(mentee, params) {
+  await claimAiRequest(mentee.id, params);
+  return anthropic.messages.create(params);
+}
 
 // Formats a role's date range for AI prompts. A blank date is reported as
 // "not provided" and is never guessed or defaulted to "Present".
@@ -130,7 +137,7 @@ ${impact || '(not provided)'}
 
 Provide specific, actionable feedback to help translate this into compelling civilian career language.`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2000,
       system: systemPrompt,
@@ -175,6 +182,7 @@ Provide specific, actionable feedback to help translate this into compelling civ
 
     res.json({ feedback, mentee });
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error analyzing role:', err);
     await logError('POST /api/analyze-role', 'POST', err, menteeId);
     res.status(500).json({
@@ -270,7 +278,7 @@ ${psaText}
 
 Please write their civilian career narrative and provide themes and feedback.`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2500,
       system: systemPrompt,
@@ -316,6 +324,7 @@ Please write their civilian career narrative and provide themes and feedback.`;
       mentee
     });
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error generating narrative:', err);
     await logError('POST /api/generate-narrative', 'POST', err, menteeId);
     res.status(500).json({
@@ -384,7 +393,7 @@ ${mentee.strengths || '(not provided)'}
 ASPIRATIONS:
 ${mentee.aspirations || '(not provided)'}`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2000,
       system: systemPrompt,
@@ -417,6 +426,7 @@ ${mentee.aspirations || '(not provided)'}`;
 
     res.json({ analysis: mentee.psaAnalysis, mentee });
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error analyzing PSA:', err);
     await logError('POST /api/analyze-psa', 'POST', err, menteeId);
     res.status(500).json({
@@ -515,7 +525,7 @@ ${rolesText}
 
 ${psaContext ? `SELF-ASSESSMENT:\n${psaContext}` : ''}`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 4000,
       system: systemPrompt,
@@ -551,6 +561,7 @@ ${psaContext ? `SELF-ASSESSMENT:\n${psaContext}` : ''}`;
 
     res.json({ roleBullets: result.bullets, resumeSummary: result.summary || '', resumeGeneratedAt: now, mentee });
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error generating resume bullets:', err);
     await logError('POST /api/generate-resume-bullets', 'POST', err, menteeId);
     res.status(500).json({
@@ -618,7 +629,7 @@ ${psaContext ? `SELF-ASSESSMENT:\n${psaContext}` : ''}
 
 ${mentee.generatedNarrative ? `CAREER NARRATIVE (use as context only — do not copy):\n${mentee.generatedNarrative}` : ''}`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 500,
       system: systemPrompt,
@@ -650,6 +661,7 @@ ${mentee.generatedNarrative ? `CAREER NARRATIVE (use as context only — do not 
 
     res.json({ resumeSummary: result.summary || '', mentee });
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error regenerating summary:', err);
     await logError('POST /api/regenerate-summary', 'POST', err, menteeId);
     res.status(500).json({
@@ -756,7 +768,7 @@ Here is the job posting to evaluate:
 
 ${jobPostingText}`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2000,
       system: systemPrompt,
@@ -813,6 +825,7 @@ ${jobPostingText}`;
     });
 
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error evaluating job posting:', err);
     await logError('POST /api/evaluate-job-posting', 'POST', err, menteeId);
     res.status(500).json({
@@ -915,7 +928,7 @@ Here is the role type the veteran is exploring:
 
 Job title: ${jobTitle}${companyOrIndustry ? `\nCompany or industry: ${companyOrIndustry}` : ''}`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2000,
       system: systemPrompt,
@@ -987,6 +1000,7 @@ Job title: ${jobTitle}${companyOrIndustry ? `\nCompany or industry: ${companyOrI
       mentee
     });
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error analyzing target role:', err);
     await logError('POST /api/analyze-target-role', 'POST', err, menteeId);
     res.status(500).json({
@@ -1037,7 +1051,7 @@ Return ONLY the pattern text — no JSON, no preamble, no headers. Plain sentenc
 
 ${rolesText}`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 300,
       system: systemPrompt,
@@ -1053,6 +1067,7 @@ ${rolesText}`;
 
     res.json({ pattern, mentee });
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error generating target role pattern:', err);
     await logError('POST /api/generate-target-role-pattern', 'POST', err, menteeId);
     res.status(500).json({
@@ -1148,7 +1163,7 @@ Rules:
 
 ${funnelSnapshot}`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 1500,
       system: systemPrompt,
@@ -1181,6 +1196,7 @@ ${funnelSnapshot}`;
 
     res.json({ agenda, mentee });
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error generating session prep:', err);
     await logError('POST /api/generate-session-prep', 'POST', err, menteeId);
     res.status(500).json({
@@ -1304,7 +1320,7 @@ ${themesText}
 GENERATED NARRATIVE:
 ${mentee.generatedNarrative}`;
 
-    const response = await anthropic.messages.create({
+    const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 6000,
       system: systemPrompt,
@@ -1337,6 +1353,7 @@ ${mentee.generatedNarrative}`;
 
     res.json({ analysis: mentee.readinessAnalysis, mentee });
   } catch (err) {
+    if (answeredAiLimit(err, res)) return;
     console.error('Error analyzing readiness:', err);
     await logError('POST /api/analyze-readiness', 'POST', err, menteeId);
     res.status(500).json({

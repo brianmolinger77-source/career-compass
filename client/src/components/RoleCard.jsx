@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import AIFeedbackPanel from './AIFeedbackPanel'
 import MentorComment from './MentorComment'
-import { analyzeRole } from '../utils/api'
+import { analyzeRole, aiErrorText, isAiLimit } from '../utils/api'
 import { useFieldRetry } from '../utils/autosave'
 
 const OUTCOME_WORDS = /\b(improved|reduced|saved|built|increased|decreased|delivered|cut|grew|launched)\b/i
@@ -167,10 +167,11 @@ export default function RoleCard({
         return
       } catch (err) {
         lastErr = err
+        if (isAiLimit(err)) break
         if (attempt < 3) await new Promise(r => setTimeout(r, 1500))
       }
     }
-    setAnalyzeError('Analysis unavailable right now — try again in a moment. Your content has been saved.')
+    setAnalyzeError(aiErrorText(lastErr, 'Analysis unavailable right now — try again in a moment. Your content has been saved.'))
     setIsAnalyzing(false)
   }
 
