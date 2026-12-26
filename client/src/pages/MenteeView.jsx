@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams } from 'react-router-dom'
-import { getMentee, updateMentee, updateRole, addRole, deleteRole, generateNarrative, evaluateJobPosting, checkAuth, analyzePSA, analyzeReadiness, analyzeTargetRole, generateTargetRolePattern, deleteTargetRole, generateSessionPrep, verifyPin } from '../utils/api'
+import { getMentee, updateMentee, updateRole, addRole, deleteRole, generateNarrative, evaluateJobPosting, checkAuth, analyzePSA, analyzeReadiness, analyzeTargetRole, generateTargetRolePattern, deleteTargetRole, generateSessionPrep, verifyPin, aiErrorText, isAiLimit } from '../utils/api'
 import RoleCard from '../components/RoleCard'
 import VennDiagram from '../components/VennDiagram'
 import PassionsStrengthsAspirations from '../components/PassionsStrengthsAspirations'
@@ -61,6 +61,7 @@ export default function MenteeView() {
   const [isAnalyzingPSA, setIsAnalyzingPSA] = useState(false)
   const [psaError, setPSAError] = useState(null)
   const [isAnalyzingReadiness, setIsAnalyzingReadiness] = useState(false)
+  const [readinessLimit, setReadinessLimit] = useState(null)
   const readinessAttemptedForRef = useRef(null)
   const [jobPostingText, setJobPostingText] = useState('')
   const [jobAnalysis, setJobAnalysis] = useState(null)
@@ -107,7 +108,7 @@ export default function MenteeView() {
       if (err.message && err.message.includes('readiness_gate')) {
         setJobEvalError('readiness_gate')
       } else {
-        setJobEvalError('To use this feature, complete at least one career history entry, all three PSA fields, and at least one table stake.')
+        setJobEvalError(aiErrorText(err, 'To use this feature, complete at least one career history entry, all three PSA fields, and at least one table stake.'))
       }
     } finally {
       setIsEvaluating(false)
@@ -137,7 +138,10 @@ export default function MenteeView() {
     setIsAnalyzingReadiness(true)
     analyzeReadiness(menteeId)
       .then(result => setMentee(result.mentee))
-      .catch(err => console.error('Background readiness analysis failed:', err))
+      .catch(err => {
+        console.error('Background readiness analysis failed:', err)
+        if (isAiLimit(err)) setReadinessLimit(err.message)
+      })
       .finally(() => setIsAnalyzingReadiness(false))
   }, [mentee, menteeId, pinVerified, isMentor])
 
@@ -314,7 +318,7 @@ export default function MenteeView() {
       })
       setActiveTab(1)
     } catch (err) {
-      setGenerateError('Story generation unavailable right now — try again in a moment.')
+      setGenerateError(aiErrorText(err, 'Story generation unavailable right now — try again in a moment.'))
     } finally {
       setIsGenerating(false)
     }
@@ -340,7 +344,7 @@ export default function MenteeView() {
       if (err.message && err.message.includes('readiness_gate')) {
         setTargetRoleError('Complete your Career History, PSA, and Table Stakes before using this feature.')
       } else {
-        setTargetRoleError('Analysis unavailable right now — try again in a moment.')
+        setTargetRoleError(aiErrorText(err, 'Analysis unavailable right now — try again in a moment.'))
       }
     } finally {
       setIsAnalyzingTargetRole(false)
@@ -354,6 +358,7 @@ export default function MenteeView() {
       setMentee(result.mentee)
     } catch (err) {
       console.error('Failed to generate pattern:', err)
+      if (isAiLimit(err)) setTargetRoleError(err.message)
     } finally {
       setIsGeneratingPattern(false)
     }
@@ -380,10 +385,11 @@ export default function MenteeView() {
         return
       } catch (err) {
         lastErr = err
+        if (isAiLimit(err)) break
         if (attempt < 3) await new Promise(r => setTimeout(r, 1500))
       }
     }
-    setPSAError('Analysis unavailable right now — try again in a moment.')
+    setPSAError(aiErrorText(lastErr, 'Analysis unavailable right now — try again in a moment.'))
     setIsAnalyzingPSA(false)
   }
 
@@ -876,6 +882,11 @@ export default function MenteeView() {
                 This is your career narrative — a plain-language summary of who you are, what you've done, and what you bring to a civilian employer.
               </p>
             </div>
+            {generateError && (
+              <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 mb-4">
+                {generateError}
+              </p>
+            )}
             {mentee.generatedNarrative ? (
               <NarrativeCard
                 narrative={mentee.generatedNarrative}
@@ -1314,7 +1325,7 @@ export default function MenteeView() {
               ) : isAnalyzingReadiness ? (
                 <p className="text-sm text-gray-500">Looking across your profile now — this happens automatically and usually takes a few seconds.</p>
               ) : (
-                <p className="text-sm text-gray-500">This will generate automatically in a moment.</p>
+                <p className="text-sm text-gray-500">{readinessLimit || 'This will generate automatically in a moment.'}</p>
               )}
             </div>
           </section>
@@ -1354,7 +1365,7 @@ export default function MenteeView() {
                     setSessionPrepAgenda(result.agenda)
                     setMentee(result.mentee)
                   } catch (err) {
-                    setSessionPrepError("Session prep unavailable right now — try again in a moment.")
+                    setSessionPrepError(aiErrorText(err, "Session prep unavailable right now — try again in a moment."))
                   } finally {
                     setIsGeneratingSessionPrep(false)
                   }

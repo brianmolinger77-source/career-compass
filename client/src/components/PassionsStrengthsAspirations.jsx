@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import MentorComment from './MentorComment'
-import { analyzePSA } from '../utils/api'
+import { analyzePSA, aiErrorText, isAiLimit } from '../utils/api'
 
 const SECTIONS = [
   {
@@ -77,10 +77,11 @@ export default function PassionsStrengthsAspirations({
         return
       } catch (err) {
         lastErr = err
+        if (isAiLimit(err)) break
         if (attempt < 3) await new Promise(r => setTimeout(r, 1500))
       }
     }
-    setPSAError('Analysis unavailable right now — try again in a moment.')
+    setPSAError(aiErrorText(lastErr, 'Analysis unavailable right now — try again in a moment.'))
     setIsAnalyzingPSA(false)
   }
 

@@ -10,7 +10,7 @@ import ThemesPanel from '../components/ThemesPanel'
 import MentorComment from '../components/MentorComment'
 import PSAAnalysisPanel from '../components/PSAAnalysisPanel'
 import ReadinessPanel from '../components/ReadinessPanel'
-import { analyzePSA } from '../utils/api'
+import { analyzePSA, aiErrorText, isAiLimit } from '../utils/api'
 import { SaveStatusIndicator, useSaveStatus, useFieldRetry } from '../utils/autosave'
 
 function calcCompletion(mentee) {
@@ -94,6 +94,7 @@ export default function MentorMenteeView() {
       if (result.mentee) setMentee(result.mentee)
     } catch (err) {
       console.error('PSA re-analysis failed:', err)
+      if (isAiLimit(err)) setGenerateError(err.message)
     } finally {
       setIsAnalyzingPSA(false)
     }
@@ -216,7 +217,7 @@ export default function MentorMenteeView() {
         refinement: result.refinementNote
       })
     } catch (err) {
-      setGenerateError('Story generation unavailable right now — try again in a moment.')
+      setGenerateError(aiErrorText(err, 'Story generation unavailable right now — try again in a moment.'))
     } finally {
       setIsGenerating(false)
     }
