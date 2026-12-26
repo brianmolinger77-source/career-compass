@@ -147,7 +147,9 @@ test('A link takes one set of answers, then refuses', async () => {
   const again = await send(token, ['changed', '', '']);
   assert.equal(again.status, 410);
   assert.equal(again.data.error, 'already_answered');
-  assert.equal((await anyone.request('GET', `/api/check-in/${token}`)).status, 410);
+  const reopened = await anyone.request('GET', `/api/check-in/${token}`);
+  assert.equal(reopened.status, 410);
+  assert.deepEqual([again.data, reopened.data], Array(2).fill({ error: 'already_answered', week: 1 }), 'the week and nothing else');
   assert.equal((await CheckInForm.findOne({ menteeId: 'once' })).answers[0].answer, 'Added a role');
 });
 

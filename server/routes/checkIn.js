@@ -15,7 +15,7 @@ const { logError } = require('../utils/errorLog');
 // Why a form can't be answered, or null if it can.
 function formProblem(form, now) {
   if (!form) return { status: 404, error: 'not_found' };
-  if (form.submittedAt) return { status: 410, error: 'already_answered' };
+  if (form.submittedAt) return { status: 410, error: 'already_answered', week: form.week };
   if (form.expiresAt <= now) return { status: 410, error: 'expired' };
   return null;
 }
@@ -28,7 +28,7 @@ router.get('/:token', async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     const form = await CheckInForm.findOne({ tokenHash: hashToken(req.params.token) });
     const problem = formProblem(form, new Date());
-    if (problem) return res.status(problem.status).json({ error: problem.error });
+    if (problem) return res.status(problem.status).json({ error: problem.error, week: problem.week });
     res.json({ week: form.week, questions: questionsForWeek(form.week), maxLength: MAX_ANSWER_LENGTH });
   } catch (err) {
     console.error('Error reading check-in form:', err);
@@ -46,7 +46,7 @@ router.post('/:token', async (req, res) => {
     const now = new Date();
     const form = await CheckInForm.findOne({ tokenHash });
     const problem = formProblem(form, now);
-    if (problem) return res.status(problem.status).json({ error: problem.error });
+    if (problem) return res.status(problem.status).json({ error: problem.error, week: problem.week });
 
     const questions = questionsForWeek(form.week);
     const { answers } = req.body;
@@ -62,7 +62,7 @@ router.post('/:token', async (req, res) => {
       { tokenHash, submittedAt: null, expiresAt: { $gt: now } },
       { $set: { submittedAt: now, answers: questions.map((question, i) => ({ question, answer: answers[i].trim() })) } }
     );
-    if (!saved) return res.status(410).json({ error: 'already_answered' });
+    if (!saved) return res.status(410).json({ error: 'already_answered', week: form.week });
     res.json({ success: true });
   } catch (err) {
     console.error('Error saving check-in answers:', err);

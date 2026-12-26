@@ -4,8 +4,15 @@ import { getCheckInForm, submitCheckIn, stopCheckIns } from '../utils/api'
 
 const PROBLEMS = {
   not_found: 'This link does not work. Try opening it again from your email.',
-  already_answered: 'You already sent your answers for this week. Thank you.',
   expired: 'This check-in has closed. You can use the link in your next email.'
+}
+
+// A veteran has several of these emails, so say which one this link came from.
+function problemText({ error, week }) {
+  if (error === 'already_answered') {
+    return `You already answered the week ${week} check-in. Thank you. If you have a newer email from us, use the link in that one.`
+  }
+  return PROBLEMS[error]
 }
 
 // The form behind the link in the weekly check-in email (THE-188). No login:
@@ -13,7 +20,7 @@ const PROBLEMS = {
 export default function CheckIn() {
   const { token } = useParams()
   const [form, setForm] = useState(null)
-  const [problem, setProblem] = useState('')
+  const [problem, setProblem] = useState(null)
   const [answers, setAnswers] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -26,7 +33,7 @@ export default function CheckIn() {
         setForm(data)
         setAnswers(data.questions.map(() => ''))
       })
-      .catch(err => setProblem((err.data && err.data.error) || 'failed'))
+      .catch(err => setProblem(err.data || {}))
   }, [token])
 
   async function handleSubmit(e) {
@@ -41,8 +48,7 @@ export default function CheckIn() {
       await submitCheckIn(token, answers)
       setSent(true)
     } catch (err) {
-      const code = err.data && err.data.error
-      setError(PROBLEMS[code] || 'Your answers were not saved. They are still here, so please try again.')
+      setError(problemText(err.data || {}) || 'Your answers were not saved. They are still here, so please try again.')
     } finally {
       setBusy(false)
     }
@@ -67,7 +73,7 @@ export default function CheckIn() {
   } else if (sent) {
     body = <p role="status" className="text-gray-700">Thank you. Your mentor will read what you wrote.</p>
   } else if (problem) {
-    body = <p role="status" className="text-gray-700">{PROBLEMS[problem] || 'The page did not load. Try again in a moment.'}</p>
+    body = <p role="status" className="text-gray-700">{problemText(problem) || 'The page did not load. Try again in a moment.'}</p>
   } else if (!form) {
     body = <p className="text-gray-500">Loading...</p>
   } else {
@@ -100,7 +106,7 @@ export default function CheckIn() {
     )
   }
 
-  const canStop = !stopped && (form || problem === 'already_answered' || problem === 'expired')
+  const canStop = !stopped && (form || (problem && ['already_answered', 'expired'].includes(problem.error)))
 
   return (
     <div className="min-h-screen bg-gray-50">
