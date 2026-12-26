@@ -1,0 +1,34 @@
+# One-off trial on a branch, not for merge. Plays a made-up veteran through
+# the AI steps in the test region. tests/trial/run.js refuses production.
+name: Veteran trial
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+# Shares the deep test's slot, because both use the one test-region database.
+concurrency:
+  group: deep-test-test-region
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    name: Veteran trial (test region)
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Play the veteran
+        run: node tests/trial/run.js
+        env:
+          BASE_URL: ${{ github.event.deployment_status.environment_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          STAGING_SUPERUSER_EMAIL: ${{ secrets.STAGING_SUPERUSER_EMAIL }}
+          STAGING_SUPERUSER_PASSWORD: ${{ secrets.STAGING_SUPERUSER_PASSWORD }}
+          MAYA_PIN: ${{ secrets.MAYA_PIN }}
