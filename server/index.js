@@ -14,6 +14,7 @@ const mentorRoutes = require('./routes/mentor');
 const aiRoutes = require('./routes/ai');
 const checkInRoutes = require('./routes/checkIn');
 const cronRoutes = require('./routes/cron');
+const healthRoutes = require('./routes/health');
 const { corsOptionsDelegate } = require('./utils/corsOptions');
 const { errorHandler } = require('./utils/errorHandler');
 
@@ -79,6 +80,8 @@ function sessions(req, res, next) {
   sessionMiddleware(req, res, next);
 }
 
+// Before sessions: it needs no login, and it answers for itself in an outage.
+app.use('/api/health', healthRoutes);
 app.use('/api', requireDb, sessions);
 
 app.use('/api/mentee', menteeRoutes);

@@ -173,11 +173,13 @@ test('Starts while the database is down: does not crash, and recovers when it re
     assertAlive(app, 'after the first connection attempt failed');
 
     assertPlainOutage(await get(app, '/api/mentee/no-such-mentee'), 'mentee read while down');
+    assertPlainOutage(await get(app, '/api/health'), 'health while down');
     assertAlive(app, 'after a request during the outage');
 
     await databaseUp();
     const res = await waitForRecovery(app, false);
     assert.deepEqual(res.data, { error: 'Mentee not found' });
+    assert.deepEqual((await get(app, '/api/health')).data, { ok: true }, 'health after recovery');
   } finally {
     await stopApp(app);
   }
@@ -225,6 +227,10 @@ test('Connected first, then a database outage: rides it out and recovers', async
     assert.doesNotMatch(during.text, /ECONN|Mongo|Topology/i,
       `response during the outage leaks internal detail: ${during.text.slice(0, 200)}`);
     assertAlive(app, 'during an outage that started after connecting');
+    // The outside monitor must see this kind of outage too, and get an answer.
+    const asked = Date.now();
+    assertPlainOutage(await get(app, '/api/health'), 'health during a later outage');
+    assert.ok(Date.now() - asked < 10000, 'health took too long to answer');
 
     await databaseUp();
     await waitForRecovery(app, true);
