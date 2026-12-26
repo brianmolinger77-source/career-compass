@@ -45,7 +45,7 @@ beforeEach(async () => {
   const passwordHash = await bcrypt.hash(PASSWORD, 4);
   await Mentor.create({ id: 'boss', name: 'Boss', email: 'boss@example.com', passwordHash, role: 'superuser' });
   await Mentor.create({ id: 'other', name: 'Other', email: 'other@example.com', passwordHash });
-  await Mentee.create({ id: 'maya-chen', name: 'Maya', mentorId: 'boss', pin: '123456', updatedAt: new Date() });
+  await Mentee.create({ id: 'maya-chen', name: 'Maya Chen', mentorId: 'boss', pin: '123456', updatedAt: new Date() });
 });
 
 async function signIn(id) {
@@ -78,11 +78,14 @@ test('Seven steps play the six weeks, and answers reach the next summary', async
   const play = async (restart) => assert.equal((await boss.request('POST', ROUTE, { restart })).status, 200);
 
   await play(true);
+  assert.match(checkInEmails()[0].text, /^Hi Maya,/);
+  assert.match(summaries()[0].text, /Maya Chen\nStalled: no change to their record/);
   const first = `/api/check-in/${tokenIn(checkInEmails()[0])}`;
   assert.equal((await visitor.request('GET', first)).data.week, 1);
   assert.equal((await visitor.request('POST', first, { answers: ['Added a role', '', ''] })).status, 200);
   await play(false);
   assert.match(summaries()[1].text, /Week 1 answers[^]*Added a role/);
+  assert.match(summaries()[1].text, /Maya Chen\nAnswered, but no change to their record/);
   for (let i = 0; i < 4; i++) await play(false);
   assert.ok(!summaries()[2].text.includes('Added a role'), 'an answer was repeated in a later summary');
 
