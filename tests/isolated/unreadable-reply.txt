@@ -1,0 +1,23 @@
+```json
+{
+  "jargonFlags [],
+  "missingHow": {
+    "detected": true,
+    "feedback": "The entry gives two solid examples of how you managed the work — the mentorship pairing system and the public error tracking — but stops there. What is not visible yet is how you kept 22 people moving through a night shift without direct oversight of every person at every moment, how you handled performance problems or conflict when they came up, or how you made decisions when the shift hit unexpected problems (short-staffed nights, urgent store orders, equipment issues). The 'how' that shows leadership character — not just process design — is still missing.",
+    "promptingQuestions": [
+      "When someone on your shift was consistently underperforming or creating friction with the team, what did you actually do about it — and how did you decide when to coach versus escalate?",
+      "Night shifts often run with less management backup than day shifts. How did you make real-time decisions when something went wrong and you could not easily get guidance from above?"
+    ]
+  },
+  "missingImpact": {
+    "detected": true,
+    "feedback": "The mis-pick reduction from 4 percent to 1.5 percent is a genuinely strong result — that is a 62.5 percent error reduction, and you should say that explicitly rather than letting the reader do the math. The turnover note is honest, but 'dropped' without a number is weaker than it could be. Even a rough estimate or a qualitative anchor ('from roughly one person leaving per month to one or two per quarter') would be more compelling than leaving it open. There is also a missing downstream impact: what did a 62.5 percent reduction in mis-picks actually mean for the stores, the company, or the cost of re-picks and corrections? If you have any sense of that — even an estimate — it would significantly strengthen the entry.",
+    "promptingQuestions": [
+      "Do you have any sense of what a mis-pick cost the operation — in re-pick labor, in delivery corrections, in store complaints — so you can connect your error reduction to a dollar or time figure?",
+      "Even without an exact turnover number, can you anchor it to something concrete — how often you were short-staffed before versus after, or how many people you trained over a given period compared to how many left?"
+    ]
+  },
+  "overallStrength": "This entry has a clear, civilian-readable structure and two specific, credible examples of management practice — the mentorship pairing system and the public error posting — that show deliberate thinking about how to run a team, not just that you ran one. The mis-pick result is a real number and it is the backbone of a strong entry.",
+  "priorityAction": "Restate your mis-pick result as a percentage reduction — '62.5 percent reduction in picking errors' — and add one sentence connecting that reduction to what it meant downstream for the business, even as an estimate. That single change transforms a good result into a business outcome, which is the language hiring managers in operations, logistics, and distribution will respond to immediately."
+}
+```

@@ -13,14 +13,17 @@ const ApiUsageLog = require('../models/ApiUsageLog');
 const { logError, logUnreadableReply } = require('../utils/errorLog');
 const { claimAiRequest, answeredAiLimit, AiLimitError } = require('../utils/aiCap');
 const { summaryProblems } = require('../utils/summaryCheck');
+const forms = require('../utils/replyFormats');
 
 // Wording approved by Brian on December 28, 2026 (THE-194).
 const GENDER_RULE = 'Never use he, she, his, him, or her for the veteran. The app does not ask, so any guess could be wrong. Say "you" or "the veteran." Do not use the veteran\'s name.';
 
 // The only way this file calls the AI, so no request can skip the limits or
 // the rule above. Don't send the veteran's name: no feature needs it.
-async function askAI(mentee, params) {
+// Pass a form from replyFormats.js when the reply must be JSON.
+async function askAI(mentee, { form, ...params }) {
   const request = { ...params, system: `${params.system}\n\n${GENDER_RULE}` };
+  if (form) request.output_config = { format: { type: 'json_schema', schema: form } };
   await claimAiRequest(mentee.id, request);
   return anthropic.messages.create(request);
 }
@@ -80,6 +83,7 @@ Impact: ${role.impact || ''}`.trim()
   const response = await askAI(mentee, {
     model: MODEL,
     max_tokens: 500,
+    form: forms.SUMMARY,
     system: `Write a Professional Summary for a veteran's resume.
 
 ${SUMMARY_RULES}
@@ -229,6 +233,7 @@ Provide specific, actionable feedback to help translate this into compelling civ
     const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2000,
+      form: forms.ROLE_FEEDBACK,
       system: systemPrompt,
       messages: [
         { role: 'user', content: userMessage }
@@ -370,6 +375,7 @@ Please write their civilian career narrative and provide themes and feedback.`;
     const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2500,
+      form: forms.STORY,
       system: systemPrompt,
       messages: [
         { role: 'user', content: userMessage }
@@ -485,6 +491,7 @@ ${mentee.aspirations || '(not provided)'}`;
     const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2000,
+      form: forms.PSA,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }]
     });
@@ -609,6 +616,7 @@ ${psaContext ? `SELF-ASSESSMENT:\n${psaContext}` : ''}`;
     const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 4000,
+      form: forms.resumeBullets(mentee.roles.map(role => role.id)),
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }]
     });
@@ -805,6 +813,7 @@ ${jobPostingText}`;
     const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2000,
+      form: forms.JOB_POSTING,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }]
     });
@@ -965,6 +974,7 @@ Job title: ${jobTitle}${companyOrIndustry ? `\nCompany or industry: ${companyOrI
     const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 2000,
+      form: forms.TARGET_ROLE,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }]
     });
@@ -1205,6 +1215,7 @@ ${funnelSnapshot}`;
     const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 1500,
+      form: forms.SESSION_PLAN,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }]
     });
@@ -1370,6 +1381,7 @@ ${mentee.generatedNarrative}`;
     const response = await askAI(mentee, {
       model: MODEL,
       max_tokens: 6000,
+      form: forms.WHERE_YOU_STAND,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }]
     });
