@@ -32,7 +32,7 @@ function evaluateHowIDidIt(text) {
 const FIELD_DEFINITIONS = {
   whatIDid: {
     label: 'What I Did',
-    definition: 'The core responsibilities, tasks, and scope of your role. Think about what you were accountable for day to day and what a performance review would list as your primary duties. Write this the way you\'d explain it to another service member. Use your actual titles, acronyms, and unit terms — don\'t try to translate it into civilian language yourself. That\'s what we\'re here for. Getting your words right is more important than getting them polished.',
+    definition: 'The core responsibilities, tasks, and scope of your role. Think about what you were accountable for day to day and what a performance review would list as your primary duties. Write this the way you\'d explain it to someone who did the same job. Use your actual titles, acronyms, and unit terms — don\'t try to translate it into civilian language yourself. That\'s what we\'re here for. Getting your words right is more important than getting them polished.',
     placeholder: 'Describe the responsibilities and tasks that defined this role. What were you accountable for? What did your typical week look like?'
   },
   howIDidIt: {

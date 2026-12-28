@@ -57,11 +57,11 @@ export default function AIFeedbackPanel({ feedback, lastAnalyzed, isMentorView =
         </div>
       )}
 
-      {/* ── Military Jargon to Translate — one card per flagged term ─────────── */}
+      {/* ── Terms to Translate — one card per flagged term ─────────── */}
       {feedback.jargonFlags && feedback.jargonFlags.length > 0 && (
         <div className="space-y-3">
           <p className={SECTION_HEAD}>
-            Military Jargon to Translate ({feedback.jargonFlags.length})
+            Terms to Translate ({feedback.jargonFlags.length})
           </p>
           {feedback.jargonFlags.map((flag, i) => (
             <div key={i} className={SECTION_BOX}>

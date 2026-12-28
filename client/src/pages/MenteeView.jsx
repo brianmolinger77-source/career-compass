@@ -743,7 +743,7 @@ export default function MenteeView() {
                 </div>
                 <h2 className="text-xl font-bold text-[#1F4E79] mb-3">Welcome to Career Compass.</h2>
                 <p className="text-gray-600 leading-relaxed max-w-xl mx-auto">
-                  This document is yours — it's the foundation of your career story and everything we'll build together over the next year.
+                  This document is yours — it's the foundation of your career story and everything we'll build together.
                   There are no wrong answers here. Write as if you're talking to a friend, not writing a report.
                   Your mentor will review this with you and help you shape it into something powerful.
                 </p>

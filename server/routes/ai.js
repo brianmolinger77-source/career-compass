@@ -13,10 +13,15 @@ const ApiUsageLog = require('../models/ApiUsageLog');
 const { logError, logUnreadableReply } = require('../utils/errorLog');
 const { claimAiRequest, answeredAiLimit } = require('../utils/aiCap');
 
-// The only way this file calls the AI, so no request can skip the limits.
+// Wording approved by Brian on December 28, 2026 (THE-194).
+const GENDER_RULE = 'Never use he, she, his, him, or her for the veteran. The app does not ask, so any guess could be wrong. Say "you" or "the veteran." Do not use the veteran\'s name.';
+
+// The only way this file calls the AI, so no request can skip the limits or
+// the rule above. Don't send the veteran's name: no feature needs it.
 async function askAI(mentee, params) {
-  await claimAiRequest(mentee.id, params);
-  return anthropic.messages.create(params);
+  const request = { ...params, system: `${params.system}\n\n${GENDER_RULE}` };
+  await claimAiRequest(mentee.id, request);
+  return anthropic.messages.create(request);
 }
 
 // Formats a role's date range for AI prompts. A blank date is reported as
@@ -267,7 +272,7 @@ Return as JSON:
   "refinementNote": "one specific refinement suggestion. If the strengths section lacked external validation language, prepend: 'Your strengths section may benefit from more external validation — try attributing each strength to specific feedback you received from a supervisor or colleague. ' before your other refinement note."
 }`;
 
-    const userMessage = `Here is ${mentee.name}'s career history and self-assessment:
+    const userMessage = `Here is the veteran's career history and self-assessment:
 
 ${mentee.militaryBranch ? `Military branch: ${mentee.militaryBranch}\n` : ''}
 CAREER HISTORY:
@@ -487,6 +492,8 @@ Sentence 3 — Direction: If Aspirations is provided, reflect only what it says.
 
 Quality bar: After reading these 3 sentences, a hiring manager must immediately understand this person's brand and want to learn more. Do NOT retell their career chronologically. Do NOT use generic phrases like "results-driven" or "team player" without specifics. Be direct and specific to this person's actual experience.
 
+Never use the veteran's name, or he, she, his, him, or her. Leave out the subject instead.
+
 ── RESUME BULLETS ──────────────────────────────────────────────────────────────
 For each role provided, generate 3–4 strong bullet points when the role's text supports them, and fewer when it does not:
 - Start with a past-tense action verb that matches the veteran's own wording, such as Led, Managed, Reduced, Delivered, or Coordinated. Do not use a verb that claims more ownership, scale, or creation than the veteran's wording
@@ -517,7 +524,7 @@ Include every roleId provided. Write 3–4 bullets per role when the role's text
       mentee.aspirations ? `Aspirations: ${mentee.aspirations}` : 'Aspirations: Not provided',
     ].filter(Boolean).join('\n');
 
-    const userMessage = `Generate a professional summary and resume bullets for ${mentee.name}.
+    const userMessage = `Generate a professional summary and resume bullets for this veteran.
 
 ${mentee.militaryBranch ? `Military branch: ${mentee.militaryBranch}\n` : ''}
 CAREER HISTORY:
@@ -602,6 +609,7 @@ STRICT RULES — violating any of these is a failure:
 - Do NOT start with "I", "I'm", "I am", or "My"
 - No filler phrases ("someone who thrives on", "passionate about", "results-driven", "team player")
 - Every word must earn its place
+- Never use the veteran's name, or he, she, his, him, or her. Leave out the subject instead.
 
 Sentence 1: A declarative statement leading with their strongest professional differentiator. Structure: "[Adjective] [professional identity] who [specific value proposition]."
 Sentence 2: One specific quantified achievement that proves the claim in Sentence 1.
@@ -618,7 +626,7 @@ Return ONLY valid JSON: {"summary": "Sentence 1. Sentence 2. Sentence 3."}`;
       mentee.tableStakes ? `Table Stakes: ${mentee.tableStakes}`: '',
     ].filter(Boolean).join('\n');
 
-    const userMessage = `Generate a 3-sentence professional summary for ${mentee.name}.
+    const userMessage = `Generate a 3-sentence professional summary for this veteran.
 
 ${mentee.militaryBranch ? `Military branch: ${mentee.militaryBranch}\n` : ''}
 ${mentee.themes?.length ? `Career themes: ${mentee.themes.join(', ')}\n` : ''}
@@ -1107,11 +1115,15 @@ router.post('/generate-session-prep', requireMenteeOrMentor, async (req, res) =>
     const targetRoles = (mentee.targetRoles || []).map(r => r.jobTitle).filter(Boolean);
     const hasJobAnalyses = (mentee.jobAnalyses || []).length > 0;
 
+    const careerHistory = (mentee.roles || []).map((role, i) =>
+      `  ${i + 1}. ${role.title || 'Untitled'} at ${role.organization || 'Unknown'} (${formatRoleDates(role)})`
+    ).join('\n');
+
     const funnelSnapshot = `
 VETERAN PROFILE SNAPSHOT:
-- Name: ${mentee.name}
 - Military branch: ${mentee.militaryBranch || 'not specified'}
 - Career history: ${completedRoles.length} fully completed role(s) out of ${mentee.roles.length} total
+${careerHistory}
 - Roles with AI feedback: ${rolesWithFeedback.length}
 - Career narrative: ${hasNarrative ? 'generated' : 'not yet generated'}
 - Passions, Strengths & Aspirations: ${hasPSA ? 'completed' : 'not yet completed'}
@@ -1155,7 +1167,8 @@ Rules:
 - Generic language like "discuss career goals" or "review progress" is not acceptable
 - If the veteran's input mentions something specific, prioritize it
 - If there are clear gaps in their funnel progress, surface those as agenda items
-- totalMinutes must always be 60`;
+- totalMinutes must always be 60
+- The career history lists every job the veteran entered, with the employer. Treat a job as military only if its title or employer says so. Give the most weight to the most recent jobs, military or civilian. Do not guess at duties, training, or experience that is not written here. If a detail would help, ask the veteran to bring it.`;
 
     const userMessage = `Here is what the veteran wants to focus on in their next session:
 
@@ -1251,6 +1264,10 @@ Strengths: ${mentee.strengths || 'Not provided'}
 Aspirations: ${mentee.aspirations || 'Not provided'}
 Table Stakes (Non-Negotiables): ${mentee.tableStakes || 'Not provided'}`;
 
+    const entered = (list) => (list || []).filter(item => item.trim()).join(', ') || 'none entered yet';
+    const credentialsText = `CERTIFICATIONS: ${entered(mentee.resumeCertifications)}
+EDUCATION: ${entered(mentee.resumeEducation)}`;
+
     const themesText = mentee.themes && mentee.themes.length > 0
       ? `\nCAREER THEMES ALREADY IDENTIFIED (from narrative generation): ${mentee.themes.join(', ')}`
       : '';
@@ -1266,6 +1283,8 @@ UMPIRE STANDARD, WITH A DEVELOPMENT LENS: You are not deciding whether this vete
 GROUNDING REQUIREMENT -- applies to every pattern and every vagueness flag you produce, no exceptions:
 - A PATTERN only counts if you can point to specific evidence from at least two of the three sources (PSA, roles, narrative). Quote or closely paraphrase the actual material and name exactly where it came from. A theme you cannot ground this way is not a pattern -- leave it out.
 - A VAGUENESS FLAG must quote the specific statement and pass this test: could this exact statement have been said by a veteran with a completely different background and experience? If yes, it is too generic to build a pattern from -- flag it. If you cannot point to the specific words that fail this test, do not flag it.
+
+CREDENTIALS: Certifications and education show what the veteran has entered in the app so far. Count anything listed as held. If they say "none entered yet," do not say or imply that the veteran lacks a credential. Say that none are entered yet, and that any they hold belong in the Resume tab.
 
 SENSITIVE OR HIGH-STAKES GAPS: Some gaps involve something sensitive, high-stakes, or personal enough that how to address it is itself a judgment call -- for example, a veteran who will need to explain a dishonorable discharge, a significant gap in service, or a difficult separation circumstance to an employer. Name gaps like this plainly and honestly, the same as any other gap -- silence on something this important would be its own failure of clarity. But do not draft language, suggest framing, or coach the veteran on how to handle it. That is a mentor conversation, not something you decide. When a gap falls into this category, name it clearly and direct the veteran to raise it with their mentor rather than proposing how to resolve or frame it.
 
@@ -1316,6 +1335,8 @@ ${rolesText}
 SELF-ASSESSMENT:
 ${psaText}
 ${themesText}
+
+${credentialsText}
 
 GENERATED NARRATIVE:
 ${mentee.generatedNarrative}`;
