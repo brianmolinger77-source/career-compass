@@ -248,6 +248,8 @@ Provide specific, actionable feedback to help translate this into compelling civ
     } catch {
       await logUnreadableReply('POST /api/analyze-role', response, menteeId);
       return res.status(500).json({
+        // Trial only, not for merge. Only made-up people exist in the test region.
+        ...(process.env.VERCEL_ENV === 'preview' && { trialReply: rawText }),
         error: 'Analysis unavailable right now — try again in a moment. Your content has been saved.'
       });
     }
