@@ -201,3 +201,20 @@ test('Mentor view: one line in the banner, and no veteran notes', async () => {
   assert.equal(pageText().split(MENTOR).length - 1, 1, 'the mentor line should appear exactly once');
   assert.equal(notes(FEEDBACK).length + notes(DRAFT).length, 0, 'veteran wording must not show to a mentor');
 });
+
+// Wording Brian approved on December 28, 2026 (THE-195). Many veterans here
+// have civilian jobs too, and the plan is not a year long.
+test('Career History wording fits civilian jobs', async () => {
+  const mentee = sampleMentee();
+  mentee.roles[0].aiFeedback.jargonFlags = [{ term: 'WMS', explanation: 'e', suggestion: 's' }];
+  await open('/mentee/pat-sample', mentee);
+  assert.ok(pageText().includes('Terms to Translate (1)'));
+  assert.ok(!pageText().includes('Military Jargon'));
+  assert.ok(pageText().includes("Write this the way you'd explain it to someone who did the same job."));
+  assert.ok(!pageText().includes('another service member'));
+});
+
+test('The welcome does not promise a year', async () => {
+  await open('/mentee/pat-sample', { ...sampleMentee(), roles: [] });
+  assert.ok(pageText().includes("everything we'll build together. There are no wrong answers here."));
+});
