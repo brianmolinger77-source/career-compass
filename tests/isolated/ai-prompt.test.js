@@ -14,7 +14,7 @@ const PASSWORD = 'right-password';
 // Wording Brian approved on December 28, 2026.
 const GENDER_RULE = 'Never use he, she, his, him, or her for the veteran. The app does not ask, so any guess could be wrong. Say "you" or "the veteran." Do not use the veteran\'s name.';
 const JOBS_RULE = 'The career history lists every job the veteran entered, with the employer. Treat a job as military only if its title or employer says so. Give the most weight to the most recent jobs, military or civilian. Do not guess at duties, training, or experience that is not written here. If a detail would help, ask the veteran to bring it.';
-const CREDENTIAL_RULE = 'Certifications and education show what the veteran has entered in the app so far. Count anything listed as held. If they say "none entered yet," do not say or imply that the veteran lacks a credential. Say that none are entered yet, and that any they hold belong in the Resume tab.';
+const CREDENTIAL_RULE = 'Certifications and education show what the veteran has entered in the app so far. Count anything listed as held. If they say "none entered yet," do not say or imply that the veteran lacks a credential. Say that none are entered yet, and that any they hold belong in the Resume tab. This applies to every part of the answer: do not write that a goal or experience is not backed by credentials.';
 const AI_ENDPOINTS = [
   'analyze-role', 'generate-narrative', 'analyze-psa', 'generate-resume-bullets', 'regenerate-summary',
   'evaluate-job-posting', 'analyze-target-role', 'generate-target-role-pattern', 'generate-session-prep', 'analyze-readiness'

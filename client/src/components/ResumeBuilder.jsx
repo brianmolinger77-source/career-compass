@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react'
 import StartingPointNote from './StartingPointNote'
 import { generateResumeBullets, regenerateSummary, aiErrorText } from '../utils/api'
 
+const SUMMARY_UNAVAILABLE = 'Summary generation unavailable right now — try again in a moment.'
+
 function Spinner() {
   return (
     <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
@@ -190,11 +192,14 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
   async function handleGenerate() {
     setIsGenerating(true)
     setGenerateError(null)
+    setSummaryError(null)
     try {
       const result = await generateResumeBullets(mentee.id)
       setLocalBullets(result.roleBullets)
       if (result.mentee?.resumeSkills) setLocalSkills(result.mentee.resumeSkills)
       if (result.resumeSummary) setLocalSummary(result.resumeSummary)
+      // The bullets were saved, but no new summary passed the server's check.
+      if (result.summaryFailed) setSummaryError(SUMMARY_UNAVAILABLE)
     } catch (err) {
       setGenerateError(aiErrorText(err, 'Resume generation unavailable right now — try again in a moment.'))
     } finally {
@@ -210,7 +215,7 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
       const result = await regenerateSummary(mentee.id)
       if (result.resumeSummary) setLocalSummary(result.resumeSummary)
     } catch (err) {
-      setSummaryError(aiErrorText(err, 'Summary generation unavailable right now — try again in a moment.'))
+      setSummaryError(aiErrorText(err, SUMMARY_UNAVAILABLE))
     } finally {
       setIsRegeneratingSummary(false)
     }

@@ -14,6 +14,7 @@ const LIMIT = "You've reached today's limit for AI feedback. Your work is saved,
 const NOW = '2026-12-01T12:00:00Z';
 
 let bundle, dom, aiCalls;
+let aiAnswer = null; // Set to answer AI requests with something other than the limit.
 
 before(async () => {
   const result = await require(path.join(CLIENT, 'node_modules', 'esbuild')).build({
@@ -29,7 +30,7 @@ before(async () => {
   bundle = result.outputFiles[0].text;
 });
 
-afterEach(() => { if (dom) dom.window.close(); dom = null; });
+afterEach(() => { if (dom) dom.window.close(); dom = null; aiAnswer = null; });
 
 function sampleMentee(changes = {}) {
   const text = { whatIDid: 'did', howIDidIt: 'how', impact: 'impact' };
@@ -68,6 +69,7 @@ async function open(url, mentee) {
     const at = String(address);
     if (/\/api\/(analyze|generate|regenerate|evaluate)-/.test(at)) {
       aiCalls.push(at);
+      if (aiAnswer) return { ok: true, status: 200, json: async () => structuredClone(aiAnswer) };
       return { ok: false, status: 429, json: async () => ({ error: LIMIT, limit: 'daily' }) };
     }
     const body = at.includes('/api/mentor/check') ? { authenticated: true, role: 'superuser' } : mentee;
@@ -130,4 +132,13 @@ test('Where You Stand: says why the automatic read did not run', async () => {
   click('Where You Stand');
   await waitFor(() => pageText().includes(LIMIT), 'the limit message');
   assert.deepEqual(aiCalls, ['/api/analyze-readiness']);
+});
+
+test('resume bullets: when no summary passed the check, the old one stays and the page says so', async () => {
+  aiAnswer = { roleBullets: { r1: ['new bullet'] }, resumeSummary: 'summary', summaryFailed: true, mentee: sampleMentee() };
+  await open('/mentee/pat-sample', sampleMentee());
+  click('Resume');
+  await new Promise((r) => setTimeout(r, 30));
+  click('Regenerate Bullets');
+  await waitFor(() => pageText().includes('Summary generation unavailable right now'), 'the message to try again');
 });
