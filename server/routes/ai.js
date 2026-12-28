@@ -11,7 +11,8 @@ const MODEL = 'claude-sonnet-4-6';
 
 const ApiUsageLog = require('../models/ApiUsageLog');
 const { logError, logUnreadableReply } = require('../utils/errorLog');
-const { claimAiRequest, answeredAiLimit } = require('../utils/aiCap');
+const { claimAiRequest, answeredAiLimit, AiLimitError } = require('../utils/aiCap');
+const { summaryProblems } = require('../utils/summaryCheck');
 
 // Wording approved by Brian on December 28, 2026 (THE-194).
 const GENDER_RULE = 'Never use he, she, his, him, or her for the veteran. The app does not ask, so any guess could be wrong. Say "you" or "the veteran." Do not use the veteran\'s name.';
@@ -39,6 +40,89 @@ function formatRoleDates(role, separator = ' - ') {
     return `started ${start}; end year not provided (do not assume this role is current)`;
   }
   return `start year not provided (do not estimate); ended ${end}`;
+}
+
+// The one set of rules for the resume summary, used wherever one is written.
+// Wording approved by Brian on December 28, 2026 (THE-165).
+const SUMMARY_RULES = `Write exactly 3 sentences, about 60 words and never more than 75.
+
+Sentence 1, who they are: lead with the veteran's strongest point, stated as a fact about their work, such as "An operations leader who..." Do not start with "I," "I'm," "I am," or "My."
+
+Sentence 2, proof: one specific result with its number, in the veteran's own words. If there are no numbers, use the most concrete result the veteran wrote. Do not infer one.
+
+Sentence 3, direction: if Aspirations is provided, reflect only what it says. If it is not provided, do not state or imply any target role, field, or goal. Close on a strength the veteran wrote.
+
+Never say how long the veteran has worked, served, or done anything, unless the veteran wrote that length. Do not add up dates. "Nearly two decades" and "a 16-year record" are both failures.
+
+Never use the veteran's name, or he, she, his, him, or her. Leave out the subject instead.
+
+Every fact must come from the veteran's own words. Do not add a reason or result the veteran did not write, and do not use wording stronger than theirs.
+
+Do not retell the career in order. Do not use stock phrases such as "results-driven" or "team player."
+
+Write for a hiring manager who has never served. Translate a military term only if you are sure what it means. Otherwise describe its general function. Never add a headcount the veteran did not write.`;
+
+// What the veteran typed, for checking a summary against.
+function ownText(mentee) {
+  const roles = (mentee.roles || []).flatMap(r => [r.title, r.organization, r.whatIDid, r.howIDidIt, r.impact]);
+  return [...roles, mentee.passions, mentee.strengths, mentee.aspirations, mentee.tableStakes].filter(Boolean).join('\n');
+}
+
+// Asks the AI for a summary on its own. Returns '' if the reply can't be read.
+async function writeSummary(mentee) {
+  const rolesText = (mentee.roles || []).map(role =>
+    `${role.title || 'Untitled'} at ${role.organization || 'Unknown'} (${formatRoleDates(role, '–')}):
+What I Did: ${role.whatIDid || ''}
+How I Did It: ${role.howIDidIt || ''}
+Impact: ${role.impact || ''}`.trim()
+  ).join('\n');
+
+  const response = await askAI(mentee, {
+    model: MODEL,
+    max_tokens: 500,
+    system: `Write a Professional Summary for a veteran's resume.
+
+${SUMMARY_RULES}
+
+Return ONLY valid JSON: {"summary": "Sentence 1. Sentence 2. Sentence 3."}`,
+    messages: [{
+      role: 'user',
+      content: `Generate a 3-sentence professional summary for this veteran.
+
+${mentee.militaryBranch ? `Military branch: ${mentee.militaryBranch}\n` : ''}
+CAREER HISTORY:
+${rolesText || 'Not provided'}
+
+SELF-ASSESSMENT:
+Passions: ${mentee.passions || 'Not provided'}
+Strengths: ${mentee.strengths || 'Not provided'}
+Aspirations: ${mentee.aspirations || 'Not provided'}
+Table Stakes: ${mentee.tableStakes || 'Not provided'}`
+    }]
+  });
+  await logUsage('regenerate-summary', mentee.id, mentee.mentorId, response.usage);
+
+  try {
+    return JSON.parse(response.content[0].text.match(/\{[\s\S]*\}/)[0]).summary || '';
+  } catch {
+    await logUnreadableReply('POST /api/regenerate-summary', response, mentee.id);
+    return '';
+  }
+}
+
+// Returns a summary that passes the check, or '' if a second try fails too.
+// firstTry is a summary the AI already wrote, if there is one.
+async function checkedSummary(mentee, firstTry) {
+  let problems = [];
+  for (const attempt of [1, 2]) {
+    const summary = attempt === 1 && firstTry ? firstTry : await writeSummary(mentee);
+    if (!summary) return ''; // Unreadable, and already logged.
+    problems = summaryProblems(summary, { name: mentee.name, ownText: ownText(mentee) });
+    if (problems.length === 0) return summary;
+  }
+  // Names the kind of problem only. The summary is about the veteran.
+  await logError('Resume summary check', 'POST', new Error(`Both tries failed: ${problems.join(', ')}`), mentee.id, 'notice');
+  return '';
 }
 
 async function logUsage(endpoint, menteeId, mentorId, usage) {
@@ -482,17 +566,7 @@ ${jargonContext}
     const systemPrompt = `You are an expert resume writer specializing in helping military veterans translate their service into compelling civilian resumes. You will generate two things: (1) a Professional Summary and (2) resume bullet points for each role.
 
 ── PROFESSIONAL SUMMARY ────────────────────────────────────────────────────────
-Write exactly 3 sentences. No more, no fewer.
-
-Sentence 1 — Professional identity: Lead with their strongest differentiator. Who are they at their best? Do NOT start with "I", "I'm", or "I am". Open with a strong declarative statement about their professional value (e.g. "An operations leader who...", "A logistics specialist who...").
-
-Sentence 2 — Proof: One specific quantified achievement that proves the claim in Sentence 1. If no metrics exist in the source material, use the most concrete result the veteran wrote, in their own words. Do not infer one.
-
-Sentence 3 — Direction: If Aspirations is provided, reflect only what it says. If Aspirations is not provided, do not state or imply any target role, field, or goal. Close instead on a strength the veteran wrote, in their own scope. Do not name a field, industry, or job function that Aspirations does not name.
-
-Quality bar: After reading these 3 sentences, a hiring manager must immediately understand this person's brand and want to learn more. Do NOT retell their career chronologically. Do NOT use generic phrases like "results-driven" or "team player" without specifics. Be direct and specific to this person's actual experience.
-
-Never use the veteran's name, or he, she, his, him, or her. Leave out the subject instead.
+${SUMMARY_RULES}
 
 ── RESUME BULLETS ──────────────────────────────────────────────────────────────
 For each role provided, generate 3–4 strong bullet points when the role's text supports them, and fewer when it does not:
@@ -556,17 +630,28 @@ ${psaContext ? `SELF-ASSESSMENT:\n${psaContext}` : ''}`;
       });
     }
 
+    await logUsage('generate-resume-bullets', mentee.id, mentee.mentorId, response.usage);
+
+    // The bullets are good whatever happens to the summary, so save them
+    // either way. Without a good summary, the old one stays.
+    let summary = '';
+    try {
+      summary = await checkedSummary(mentee, result.summary);
+    } catch (err) {
+      console.error('Resume summary failed:', err.message);
+      if (!(err instanceof AiLimitError)) await logError('Resume summary check', 'POST', err, menteeId);
+    }
+
     const now = new Date();
     mentee.resumeBullets = result.bullets;
-    mentee.resumeSummary = result.summary || '';
+    if (summary) mentee.resumeSummary = summary;
     mentee.resumeSkills = mentee.themes || [];
     mentee.resumeGeneratedAt = now;
     mentee.updatedAt = now;
     mentee.markModified('resumeBullets');
     await mentee.save();
-    await logUsage('generate-resume-bullets', mentee.id, mentee.mentorId, response.usage);
 
-    res.json({ roleBullets: result.bullets, resumeSummary: result.summary || '', resumeGeneratedAt: now, mentee });
+    res.json({ roleBullets: result.bullets, resumeSummary: mentee.resumeSummary, summaryFailed: !summary, resumeGeneratedAt: now, mentee });
   } catch (err) {
     if (answeredAiLimit(err, res)) return;
     console.error('Error generating resume bullets:', err);
@@ -596,78 +681,19 @@ router.post('/regenerate-summary', requireMenteeOrMentor, async (req, res) => {
       return res.status(403).json({ error: 'Forbidden' });
     }
 
-    const rolesText = (mentee.roles || []).map(role =>
-      `${role.title || 'Untitled'} at ${role.organization || 'Unknown'} (${formatRoleDates(role, '–')}):
-What I Did: ${role.whatIDid || ''}
-How I Did It: ${role.howIDidIt || ''}
-Impact: ${role.impact || ''}`.trim()
-    ).join('\n');
-
-    const systemPrompt = `Write a Professional Summary of exactly 3 sentences for a resume. Maximum 60 words total.
-
-STRICT RULES — violating any of these is a failure:
-- Do NOT start with "I", "I'm", "I am", or "My"
-- No filler phrases ("someone who thrives on", "passionate about", "results-driven", "team player")
-- Every word must earn its place
-- Never use the veteran's name, or he, she, his, him, or her. Leave out the subject instead.
-
-Sentence 1: A declarative statement leading with their strongest professional differentiator. Structure: "[Adjective] [professional identity] who [specific value proposition]."
-Sentence 2: One specific quantified achievement that proves the claim in Sentence 1.
-Sentence 3: The role they are targeting and one concrete reason they are ready for it.
-
-VETERAN CONTEXT: This person served in the US military. Translate rank, unit designations, and military acronyms into plain civilian language — "battalion" becomes something like "500-person organization," "OIC" becomes "officer in charge." Only substitute a specific expansion if you are highly confident it's accurate. If you're not certain what a term means, describe its general function in plain language instead of inventing a specific expansion. Write for a hiring manager who has never served — no jargon should survive into the final summary. If the source material already reads as flat civilian phrasing that has lost real scope or scale, do not preserve that flatness in Sentence 2 — pull the actual scale from elsewhere in the career history so the achievement stays specific and quantified.
-
-Return ONLY valid JSON: {"summary": "Sentence 1. Sentence 2. Sentence 3."}`;
-
-    const psaContext = [
-      mentee.passions    ? `Passions: ${mentee.passions}`      : '',
-      mentee.strengths   ? `Strengths: ${mentee.strengths}`    : '',
-      mentee.aspirations ? `Aspirations: ${mentee.aspirations}` : '',
-      mentee.tableStakes ? `Table Stakes: ${mentee.tableStakes}`: '',
-    ].filter(Boolean).join('\n');
-
-    const userMessage = `Generate a 3-sentence professional summary for this veteran.
-
-${mentee.militaryBranch ? `Military branch: ${mentee.militaryBranch}\n` : ''}
-${mentee.themes?.length ? `Career themes: ${mentee.themes.join(', ')}\n` : ''}
-CAREER HISTORY:
-${rolesText || 'Not provided'}
-
-${psaContext ? `SELF-ASSESSMENT:\n${psaContext}` : ''}
-
-${mentee.generatedNarrative ? `CAREER NARRATIVE (use as context only — do not copy):\n${mentee.generatedNarrative}` : ''}`;
-
-    const response = await askAI(mentee, {
-      model: MODEL,
-      max_tokens: 500,
-      system: systemPrompt,
-      messages: [{ role: 'user', content: userMessage }]
-    });
-
-    const rawText = response.content[0].text;
-
-    let result;
-    try {
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        result = JSON.parse(jsonMatch[0]);
-      } else {
-        throw new Error('No JSON found in response');
-      }
-    } catch {
-      await logUnreadableReply('POST /api/regenerate-summary', response, menteeId);
+    const summary = await checkedSummary(mentee);
+    if (!summary) {
       return res.status(500).json({
         error: 'Summary generation unavailable right now — try again in a moment.'
       });
     }
 
     const now = new Date();
-    mentee.resumeSummary = result.summary || '';
+    mentee.resumeSummary = summary;
     mentee.updatedAt = now;
     await mentee.save();
-    await logUsage('regenerate-summary', mentee.id, mentee.mentorId, response.usage);
 
-    res.json({ resumeSummary: result.summary || '', mentee });
+    res.json({ resumeSummary: summary, mentee });
   } catch (err) {
     if (answeredAiLimit(err, res)) return;
     console.error('Error regenerating summary:', err);

@@ -79,4 +79,4 @@ function answeredAiLimit(err, res) {
   return true;
 }
 
-module.exports = { claimAiRequest, answeredAiLimit, easternDay, DAILY_CAPS, TEST_REGION_CAPS, MAX_REQUEST_CHARACTERS, MESSAGES };
+module.exports = { claimAiRequest, answeredAiLimit, AiLimitError, easternDay, DAILY_CAPS, TEST_REGION_CAPS, MAX_REQUEST_CHARACTERS, MESSAGES };
