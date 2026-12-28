@@ -76,6 +76,8 @@ async function main() {
     for (const n of [1, 2]) await ai(`prep asked ${n}`, 'generate-session-prep', { sessionPrepInput }, (d) => d.agenda);
     for (const n of [1, 2]) await ai(`prep blank ${n}`, 'generate-session-prep', { sessionPrepInput: '' }, (d) => d.agenda);
     for (const n of [1, 2]) await ai(`stand ${n}`, 'analyze-readiness', {}, (d) => d.analysis);
+    await call('PUT', REC, { resumeCertifications: [], resumeEducation: [] });
+    await ai('stand, no certificates', 'analyze-readiness', {}, (d) => d.analysis);
   } finally {
     await clearTargets().catch((e) => console.log(`cleanup: target roles: ${e.message}`));
     await call('PUT', REC, original);
