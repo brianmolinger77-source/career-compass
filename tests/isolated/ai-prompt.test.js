@@ -2,10 +2,12 @@
 // A local stand-in for the AI service records each request. Rules under test:
 //   - the session plan gets every job, with its employer and dates
 //   - Where You Stand gets certificates and education, or is told none are entered
+//   - every request that needs a form back sends it, matching the prompt (THE-160)
 //   - no request carries the veteran's name, and every one says not to guess gender
 
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const bcrypt = require('bcrypt');
@@ -22,18 +24,19 @@ const AI_ENDPOINTS = [
 
 let aiServer, server, boss, Mentee;
 let sent = [];
+let reply; // What the stand-in AI answers.
 
 before(async () => {
   aiServer = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => { body += chunk; });
     req.on('end', () => {
-      const { system, messages } = JSON.parse(body);
-      sent.push({ system, message: messages[0].content });
+      const { system, messages, output_config } = JSON.parse(body);
+      sent.push({ system, message: messages[0].content, format: output_config?.format });
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify({
         id: 'msg_test', type: 'message', role: 'assistant', model: 'test', stop_reason: 'end_turn',
-        content: [{ type: 'text', text: '{"summary": "ok"}' }],
+        content: [{ type: 'text', text: reply }],
         usage: { input_tokens: 1, output_tokens: 1 }
       }));
     });
@@ -57,6 +60,7 @@ after(async () => {
 
 beforeEach(async () => {
   sent = [];
+  reply = '{"summary": "ok"}';
   const text = { whatIDid: 'x', howIDidIt: 'y', impact: 'z' };
   const target = (id) => ({ id, jobTitle: id, aligns: [], differences: [], unknowns: [], conflicts: [] });
   await Mentee.deleteMany({});
@@ -110,3 +114,43 @@ for (const endpoint of AI_ENDPOINTS) {
     assert.ok(system.includes(GENDER_RULE), 'the approved rule about gender is missing');
   });
 }
+
+// Every field in a form, at any depth. Fails on an object the AI service would refuse.
+function fields(schema) {
+  if (schema.type === 'array') return fields(schema.items);
+  if (schema.type !== 'object') return [];
+  const names = Object.keys(schema.properties);
+  assert.equal(schema.additionalProperties, false);
+  assert.deepEqual(schema.required, names);
+  return names.concat(...names.map((name) => fields(schema.properties[name])));
+}
+
+for (const endpoint of AI_ENDPOINTS.filter((name) => name !== 'generate-target-role-pattern')) {
+  test(`${endpoint}: sends the form the reply must follow, and it matches the prompt`, async () => {
+    const { system, format } = await ask(endpoint);
+    assert.equal(format?.type, 'json_schema');
+    const inForm = [...new Set(fields(format.schema))].filter((name) => !['r1', 'r2'].includes(name)).sort();
+    const inPrompt = [...new Set([...system.matchAll(/"([a-z]\w*)":/g)].map((m) => m[1]))].sort();
+    assert.deepEqual(inForm, inPrompt);
+  });
+}
+
+test('resume bullets: the form lists this veteran\'s roles, and none of their text', async () => {
+  const { format } = await ask('generate-resume-bullets');
+  assert.deepEqual(format.schema.properties.bullets.required, ['r1', 'r2']);
+  assert.doesNotMatch(JSON.stringify(format), /Squad|Army|Shift|Grocery|Quillfeather/);
+});
+
+test('target role pattern: plain sentences, so no form', async () => {
+  assert.equal((await ask('generate-target-role-pattern')).format, undefined);
+});
+
+test('a reply that still can\'t be read keeps the old feedback and asks to try again', async () => {
+  // The real reply that failed on December 28, 2026, about a made-up veteran.
+  reply = fs.readFileSync(path.join(__dirname, 'unreadable-reply.txt'), 'utf8');
+  await Mentee.updateOne({ id: 'vet' }, { 'roles.0.aiFeedback': { priorityAction: 'old' } });
+  const res = await boss.request('POST', '/api/analyze-role', { menteeId: 'vet', roleId: 'r1', whatIDid: 'x', howIDidIt: 'y', impact: 'z' });
+  assert.equal(res.status, 500);
+  assert.match(res.data.error, /try again/);
+  assert.equal((await Mentee.findOne({ id: 'vet' }).lean()).roles[0].aiFeedback.priorityAction, 'old');
+});
