@@ -12,7 +12,9 @@
     "vercel-build": "cd client && npm install && npm run build",
     "pretest:isolated": "node tests/isolated/download-mongodb.js",
     "test:isolated": "node --test tests/isolated/*.test.js",
-    "seed:staging": "node tests/seed/seed-staging.js"
+    "seed:staging": "node tests/seed/seed-staging.js",
+    "restore:veteran": "node tools/restore-veteran/restore-veteran.js",
+    "restore:rehearse": "node tools/restore-veteran/rehearse.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.37.0",
