@@ -26,6 +26,7 @@ const { SECTIONS, NEVER_RESTORED } = require(path.join(TOOL, 'sections'));
 const { checkTarget, checkBackup, StopError } = require(path.join(TOOL, 'guard'));
 const { repair, compare, exact } = require(path.join(TOOL, 'repair'));
 const { run } = require(path.join(TOOL, 'restore-veteran'));
+const cli = require(path.join(TOOL, 'cli'));
 const rehearsal = require(path.join(TOOL, 'rehearse'));
 
 const uri = (host) => `mongodb+srv://user:db-password-1@${host}/careercompass?appName=x`;
@@ -72,7 +73,7 @@ beforeEach(async () => {
 });
 
 // Runs the tool the way a person does: typed answers in order, output captured.
-async function use(argv, answers, { program = run, during } = {}) {
+async function use(argv, answers, { program = run, during, liveAddress = () => '' } = {}) {
   const lines = [];
   const left = [...answers];
   const code = await program(argv, {
@@ -85,6 +86,7 @@ async function use(argv, answers, { program = run, during } = {}) {
       const isBackup = address === TEMPORARY;
       return mongo.MongoClient.connect(servers[isBackup ? 1 : 0].getUri());
     },
+    liveAddress,
     dir,
     log: (line) => lines.push(String(line))
   });
@@ -150,6 +152,48 @@ test('Address: a refused address is never connected to', async () => {
   });
   assert.equal(code, 1);
   assert.match(lines.join('\n'), /STOPPED\. Refusing/);
+});
+
+test('Address: with --production the live address comes from .env, and only the backup is asked for', async () => {
+  const { code, out } = await use(['compare', P, '--veteran', 'maya-chen'], [TEMPORARY], { liveAddress: () => PROD });
+  assert.equal(code, 0, out);
+  assert.match(out, /read from your \.env file/);
+  assert.ok(!out.includes('db-password-1'));
+});
+
+test('Address: the .env address still has to pass the production check', async () => {
+  const { code, out } = await use(['compare', P, '--veteran', 'maya-chen'], [], { liveAddress: () => TEST_REGION });
+  assert.equal(code, 1);
+  assert.match(out, /--production was used, but the repair address points at staging/);
+});
+
+test('Address: without --production, .env is never read', async () => {
+  const { code, out } = await use(['compare', '--veteran', 'maya-chen'], [TEST_REGION, TEST_REGION],
+    { liveAddress: () => assert.fail('.env was read') });
+  assert.match(out, /no record named maya-chen/);
+  assert.equal(code, 1);
+});
+
+test('Address: .env is read with or without quotes, and a missing file or setting gives nothing', () => {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'env');
+  for (const line of [`MONGODB_URI=${PROD}`, `MONGODB_URI="${PROD}"\r`, `OTHER=x\nMONGODB_URI='${PROD}' `]) {
+    fs.writeFileSync(file, `${line}\n`);
+    assert.equal(cli.liveAddress(file), PROD);
+  }
+  fs.writeFileSync(file, 'OTHER=x\n');
+  assert.equal(cli.liveAddress(file), '');
+  assert.equal(cli.liveAddress(path.join(dir, 'missing')), '');
+});
+
+test('Connection: one that never answers is given up on, and closed', async () => {
+  let closed = false;
+  class Stuck {
+    connect() { return new Promise(() => {}); }
+    async close() { closed = true; }
+  }
+  await assert.rejects(cli.connect(PROD, { limitMs: 50, Client: Stuck }), /No connection after 0\.05 seconds/);
+  assert.ok(closed);
 });
 
 // ── Comparing ────────────────────────────────────────────────────────────────
@@ -334,7 +378,7 @@ test('Undo: refuses to lose work typed since the repair, or to use another regio
 test('Errors: the database password is hidden if the driver quotes the address', async () => {
   const lines = [];
   await run(['compare', P, '--veteran', 'maya-chen'], {
-    ask: async () => PROD, dir, log: (l) => lines.push(l),
+    ask: async () => PROD, liveAddress: () => '', dir, log: (l) => lines.push(l),
     connect: async (u) => { throw new Error(`cannot reach ${u} or mongodb://user:db-password-1@shard:27017`); }
   });
   assert.match(lines.join('\n'), /address hidden/);

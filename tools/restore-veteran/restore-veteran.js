@@ -7,8 +7,8 @@
 //   npm run restore:veteran -- undo    --copy /path/to/the/saved/copy.json
 //
 // Add --production to work on the live site. Without it, only the test region
-// is allowed. The tool asks for the database addresses and never shows, saves
-// or reads them from a file, .env included.
+// is allowed. With it, the live address comes from this Mac's .env file, so the
+// only address to paste is the backup's. No address is ever shown or saved.
 
 const { parseArgs } = require('util');
 const { checkTarget, checkBackup, StopError } = require('./guard');
@@ -86,12 +86,13 @@ function printResult(result, log) {
 }
 
 // Returns the exit code: 0 done, 1 stopped, 2 done but something needs a look.
-// ask, connect, dir and log can be replaced by the automatic tests.
-async function run(argv, { ask = cli.ask, connect = cli.connect, dir = cli.COPY_DIR, log = console.log } = {}) {
+// ask, connect, liveAddress, dir and log can be replaced by the automatic tests.
+async function run(argv, { ask = cli.ask, connect = cli.connect, liveAddress = cli.liveAddress, dir = cli.COPY_DIR, log = console.log } = {}) {
   const clients = [];
   const secrets = [];
-  const open = async (question, check) => {
-    const uri = await ask(question, { hidden: true });
+  const open = async (question, check, known = '') => {
+    if (known) log("Live site's address: read from your .env file.");
+    const uri = known || await ask(question, { hidden: true });
     secrets.push(uri);
     const place = check(uri);
     log(`Connecting to ${place.host} ...`);
@@ -102,7 +103,8 @@ async function run(argv, { ask = cli.ask, connect = cli.connect, dir = cli.COPY_
 
   try {
     const args = readArgs(argv);
-    const live = await open('Address of the database to repair (hidden as you paste): ', (u) => checkTarget(u, args.production));
+    const live = await open('Address of the database to repair (hidden as you paste): ', (u) => checkTarget(u, args.production),
+      args.production ? liveAddress() : '');
 
     if (args.command === 'undo') {
       const copy = cli.readCopy(args.copy, live.host);
@@ -110,7 +112,7 @@ async function run(argv, { ask = cli.ask, connect = cli.connect, dir = cli.COPY_
       return printResult(await undo(live.mentees, copy, { saveCopy: cli.saveCopyTo(dir, live.host, log) }), log);
     }
 
-    const backup = await open('Address of the backup (hidden as you paste): ', (u) => checkBackup(u, args.production));
+    const backup = await open('Address of the BACKUP, the temporary cluster (hidden as you paste): ', (u) => checkBackup(u, args.production));
     if (args.command === 'compare') {
       printComparison(await compare(backup.mentees, live.mentees, args.veteran), args.veteran, log);
       return 0;
@@ -140,6 +142,6 @@ async function typeNameAgain(ask, id) {
   }
 }
 
-if (require.main === module) run(process.argv.slice(2)).then((code) => { process.exitCode = code; });
+if (require.main === module) run(process.argv.slice(2)).then((code) => process.exit(code)); // a stuck connection can't keep it open
 
 module.exports = { run };
