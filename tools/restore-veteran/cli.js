@@ -5,11 +5,24 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
+const dotenv = require('dotenv');
 const { mongo } = require('mongoose');
 const { StopError } = require('./guard');
 
 const { EJSON } = mongo.BSON;
 const COPY_DIR = path.join(os.homedir(), 'career-compass-repairs');
+const ENV_FILE = path.join(__dirname, '..', '..', '.env');
+const CONNECT_LIMIT_MS = 40000;
+
+// The live site's address from this Mac's .env file, or '' if it isn't there.
+// Only used with --production, and the address check still has to accept it.
+function liveAddress(file = ENV_FILE) {
+  try {
+    return (dotenv.parse(fs.readFileSync(file)).MONGODB_URI || '').trim();
+  } catch {
+    return '';
+  }
+}
 
 // Asks a question in the Terminal. With hidden: true, nothing typed or pasted is
 // shown, because the database addresses hold passwords.
@@ -25,10 +38,23 @@ function ask(question, { hidden = false } = {}) {
   });
 }
 
-async function connect(uri) {
-  const client = new mongo.MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
-  await client.connect();
-  return client;
+// The driver's own limit doesn't cover every step (looking up the address, for
+// one), and a live run once sat for minutes. This limit covers all of it.
+async function connect(uri, { limitMs = CONNECT_LIMIT_MS, Client = mongo.MongoClient } = {}) {
+  const client = new Client(uri, { serverSelectionTimeoutMS: 15000 });
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new StopError(`No connection after ${limitMs / 1000} seconds. Nothing was changed. Try again.`)), limitMs);
+  });
+  try {
+    await Promise.race([client.connect(), limit]);
+    return client;
+  } catch (err) {
+    client.close().catch(() => {});
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Only this Mac account can open the folder or the file. An existing file is never replaced.
@@ -66,4 +92,4 @@ function safeMessage(err, secrets) {
   return text.replace(/\/\/[^@\s/]+@/g, '//[hidden]@');
 }
 
-module.exports = { ask, connect, saveCopyTo, readCopy, safeMessage, COPY_DIR };
+module.exports = { ask, connect, liveAddress, saveCopyTo, readCopy, safeMessage, COPY_DIR };
