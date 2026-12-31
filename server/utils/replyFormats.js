@@ -36,7 +36,8 @@ module.exports = {
   // A form can't have open-ended names, so it lists this veteran's role ids.
   resumeBullets: (roleIds) => form({
     summary: text,
-    bullets: form(Object.fromEntries(roleIds.map((id) => [id, list(text)])))
+    bullets: form(Object.fromEntries(roleIds.map((id) => [id, list(text)]))),
+    competencies: list(form({ skill: text, quote: text }))
   }),
   SUMMARY: form({ summary: text }),
   JOB_POSTING: form({ jobTitle: text, ...fit }),

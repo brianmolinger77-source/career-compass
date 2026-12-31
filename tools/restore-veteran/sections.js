@@ -12,7 +12,7 @@ const SECTIONS = {
   readiness: ['readinessAnalysis'],
   resume: [
     'resumeBullets', 'resumeGeneratedAt', 'resumeSkills', 'resumeCertifications',
-    'resumeEducation', 'resumeSummary'
+    'resumeEducation', 'resumeSummary', 'resumeCompetencies', 'resumeCompetencySuggestions'
   ],
   'job-comparisons': ['savedJobPostingText', 'jobAnalyses', 'targetRoles', 'targetRolePattern'],
   'session-prep': ['sessionPrepInput', 'sessionPrepAgenda', 'sessionPrepNotes'],

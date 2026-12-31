@@ -316,6 +316,8 @@ async function groupB(su) {
       expect(Array.isArray(d.themes), 'themes is not a list');
     });
   await ai('B3 analyze-psa', '/api/analyze-psa', { menteeId: 'maya-chen' }, ['analysis', 'mentee']);
+  // The veteran's own list of skills, which generating must not change.
+  const pickedBefore = (await su.request('GET', '/api/mentor/mentee/maya-chen')).data?.resumeCompetencies;
   await ai('B4 generate-resume-bullets', '/api/generate-resume-bullets', { menteeId: 'maya-chen' },
     ['roleBullets', 'resumeSummary', 'resumeGeneratedAt', 'mentee'],
     (d) => {
@@ -323,6 +325,10 @@ async function groupB(su) {
       const all = Object.values(d.roleBullets).flat();
       expect(all.length > 0, 'no bullets');
       expect(all.every((b) => typeof b === 'string' && b.trim().length > 0), 'an empty bullet');
+      const { resumeCompetencySuggestions: suggested, resumeCompetencies: picked } = d.mentee;
+      expect(Array.isArray(suggested) && suggested.length > 0, 'no suggested skill passed the check');
+      expect(suggested.every((s) => s.skill && s.quote), 'a suggested skill has no proof');
+      expect(JSON.stringify(picked) === JSON.stringify(pickedBefore), 'the AI changed the veteran\'s own list of skills');
     });
   await ai('B5 regenerate-summary', '/api/regenerate-summary', { menteeId: 'maya-chen' }, ['resumeSummary', 'mentee']);
   const listKeys = ['aligns', 'differences', 'unknowns', 'conflicts'];

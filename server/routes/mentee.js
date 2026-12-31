@@ -65,7 +65,7 @@ const EDITABLE_FIELDS = new Set([
   'passions', 'strengths', 'aspirations',
   'tableStakes', 'tableStakesTags',
   'careerThread',
-  'resumeBullets', 'resumeSkills', 'resumeCertifications', 'resumeEducation',
+  'resumeBullets', 'resumeCompetencies', 'resumeCertifications', 'resumeEducation',
   'savedJobPostingText',
   'sessionPrepInput', 'sessionPrepNotes'
 ]);

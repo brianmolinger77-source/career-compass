@@ -13,6 +13,7 @@ const ApiUsageLog = require('../models/ApiUsageLog');
 const { logError, logUnreadableReply } = require('../utils/errorLog');
 const { claimAiRequest, answeredAiLimit, AiLimitError } = require('../utils/aiCap');
 const { summaryProblems } = require('../utils/summaryCheck');
+const { checkedCompetencies } = require('../utils/competencyCheck');
 const forms = require('../utils/replyFormats');
 
 // Wording approved by Brian on December 28, 2026 (THE-194).
@@ -349,7 +350,7 @@ STRENGTHS VALIDATION CHECK:
 Review the strengths section. If it appears to contain only self-declared attributes (phrases like "I am good at", "I have always been", "I excel at") with no external validation language (no phrases like "told me", "feedback", "recognized", "praised", "said I was", "my supervisor", "my colleague", "my teammate"), set a flag to include a note about this in the refinementNote.
 
 After the narrative, provide:
-- 3-5 Career Themes: recurring strengths or competitive differentiators you detected across their roles. These should be specific and distinctive noun phrases — not generic, and not gerunds starting with "-ing" verbs (e.g., "Cross-functional operational leadership" not "Leading cross-functional teams"; "Data-driven decision support" not "Translating data into decisions"). These themes appear as Core Competencies on the veteran's resume, so they must read as professional resume credentials, not activity descriptions.
+- 3-5 Career Themes: recurring strengths or competitive differentiators you detected across their roles. These should be specific and distinctive noun phrases — not generic, and not gerunds starting with "-ing" verbs (e.g., "Cross-functional operational leadership" not "Leading cross-functional teams"; "Data-driven decision support" not "Translating data into decisions"). Each theme must be supported by what the veteran wrote about at least one role. Do not add a word for size, reach, or level, such as 'multi-site,' 'enterprise,' or 'global,' unless the veteran wrote it.
 - A brief note on what is strongest about this narrative
 - One specific suggestion for how they might refine it further
 
@@ -570,7 +571,7 @@ ${jargonContext}
 ---`;
     }).join('\n\n');
 
-    const systemPrompt = `You are an expert resume writer specializing in helping military veterans translate their service into compelling civilian resumes. You will generate two things: (1) a Professional Summary and (2) resume bullet points for each role.
+    const systemPrompt = `You are an expert resume writer specializing in helping military veterans translate their service into compelling civilian resumes. You will generate three things: (1) a Professional Summary, (2) resume bullet points for each role, and (3) suggested core competencies.
 
 ── PROFESSIONAL SUMMARY ────────────────────────────────────────────────────────
 ${SUMMARY_RULES}
@@ -586,16 +587,26 @@ For each role provided, generate 3–4 strong bullet points when the role's text
 - Never use "we" or "our team" — hiring managers need to understand this person's specific contribution and role in the outcome. Attribute every action directly to the veteran. This is not about taking sole credit — it is about clarity.
 - If no metrics exist, describe what changed or was delivered only if the veteran's text says so. Otherwise describe what the veteran did, at their stated scope
 
-GROUNDING: Every fact in a bullet or the summary must come from the veteran's own words. A bullet may use only the text of its own role. Never move a fact, number, strength, or result from one role to another. The Strengths and Aspirations fields may inform only the summary, and are never a source of facts about a role. A strength may appear in a bullet only if that role's own text supports it. Do not add or change any number, size, duration, frequency, or scope. Copy any figure that comes with a unit in the veteran's own words. Do not state a total length of service or career, including vague ones. Do not add a reason, purpose, or result the veteran did not write, and do not use wording stronger than theirs. If a role's text is thin, write fewer bullets, as few as one, instead of adding detail. End each bullet where the veteran's text ends. Do not join an action to a purpose or result with words like "to," "so that," "ensuring," "creating," or "through" unless the veteran wrote that connection. Do not turn a stated count into a percentage, rate, or total.
+GROUNDING: Every fact in a bullet or the summary must come from the veteran's own words. A bullet may use only the text of its own role. Never move a fact, number, strength, or result from one role to another. The Strengths and Aspirations fields may inform only the summary, and are never a source of facts about a role. The one exception is that a passage from Strengths may support a core competency. A strength may appear in a bullet only if that role's own text supports it. Do not add or change any number, size, duration, frequency, or scope. Copy any figure that comes with a unit in the veteran's own words. Do not state a total length of service or career, including vague ones. Do not add a reason, purpose, or result the veteran did not write, and do not use wording stronger than theirs. If a role's text is thin, write fewer bullets, as few as one, instead of adding detail. End each bullet where the veteran's text ends. Do not join an action to a purpose or result with words like "to," "so that," "ensuring," "creating," or "through" unless the veteran wrote that connection. Do not turn a stated count into a percentage, rate, or total.
 
 VETERAN CONTEXT: This person served in the US military. Their instinct is to credit the team over themselves and to use language only insiders understand. Your job is to surface their individual contribution in plain civilian language. Translate rank, unit designations, and military acronyms into civilian equivalents. "Battalion" becomes "a large unit" unless the veteran stated its size. Never add a headcount the veteran did not write. "OIC" becomes "officer in charge." These are examples of confident, well-established expansions. If you encounter a term you are not highly confident about, do not invent a specific expansion — describe its general function in plain language instead. Write for a hiring manager who has never served. Before writing each bullet, also check whether the source material has already been translated by the veteran into flat, generic civilian phrasing that undersells real scope or scale — if so, restore that scope from other details stated in that same role (org size, budget, people led, geographic reach) rather than carrying the flatness into the bullet. Address whichever is actually present in the source text, jargon or flattening, sometimes both.
+
+── CORE COMPETENCIES ──
+Suggest 4 to 8 skills the veteran could list on a resume, and fewer when their text supports fewer. The veteran will decide which ones to keep.
+
+Each skill is 2 to 5 words and names something the veteran did, in words a civilian hiring manager would understand. Prefer the specific skill over the general one: "New driver training and licensing," not "Team development."
+
+For each skill, copy the one passage that best shows it from the veteran's role text or Strengths. Copy it word for word, 4 to 25 words, with no changes. If no passage shows the skill, leave the skill out.
+
+Never make the skill bigger than the passage. Do not add a word for size, reach, or level, such as "multi-site," "enterprise," "global," "strategic," "executive," or "expert," unless the veteran wrote it. Do not name a tool, certificate, clearance, or degree that the passage does not name. Do not suggest a skill that appears only in Aspirations.
 
 Return ONLY valid JSON in this exact format, with no extra text before or after:
 {
   "summary": "Sentence 1. Sentence 2. Sentence 3.",
   "bullets": {
     "[roleId]": ["bullet 1", "bullet 2", "bullet 3"]
-  }
+  },
+  "competencies": [{"skill": "skill name", "quote": "the veteran's exact words"}]
 }
 
 Include every roleId provided. Write 3–4 bullets per role when the role's text supports them, and fewer, as few as one, when it does not.`;
@@ -650,16 +661,27 @@ ${psaContext ? `SELF-ASSESSMENT:\n${psaContext}` : ''}`;
       if (!(err instanceof AiLimitError)) await logError('Resume summary check', 'POST', err, menteeId);
     }
 
-    const now = new Date();
-    mentee.resumeBullets = result.bullets;
-    if (summary) mentee.resumeSummary = summary;
-    mentee.resumeSkills = mentee.themes || [];
-    mentee.resumeGeneratedAt = now;
-    mentee.updatedAt = now;
-    mentee.markModified('resumeBullets');
-    await mentee.save();
+    const competencies = checkedCompetencies(result.competencies, {
+      name: mentee.name,
+      passages: [...mentee.roles.flatMap(r => [r.whatIDid, r.howIDidIt, r.impact]), mentee.strengths].filter(Boolean),
+      ownText: ownText(mentee)
+    });
 
-    res.json({ roleBullets: result.bullets, resumeSummary: mentee.resumeSummary, summaryFailed: !summary, resumeGeneratedAt: now, mentee });
+    const now = new Date();
+    // Saves only these fields, so a skill the veteran adds while the AI is
+    // working is kept and doesn't make this save fail. The skills saved here are
+    // suggestions: the veteran's own list, resumeCompetencies, is never touched.
+    const updated = await Mentee.findOneAndUpdate({ id: menteeId }, {
+      $set: {
+        resumeBullets: result.bullets,
+        ...(summary && { resumeSummary: summary }),
+        resumeCompetencySuggestions: competencies,
+        resumeGeneratedAt: now,
+        updatedAt: now
+      }
+    }, { returnDocument: 'after' });
+
+    res.json({ roleBullets: result.bullets, resumeSummary: updated.resumeSummary, summaryFailed: !summary, competenciesOffered: (result.competencies || []).length, resumeGeneratedAt: now, mentee: updated });
   } catch (err) {
     if (answeredAiLimit(err, res)) return;
     console.error('Error generating resume bullets:', err);
