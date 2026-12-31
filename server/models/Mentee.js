@@ -47,6 +47,12 @@ const targetRoleSchema = new mongoose.Schema({
   analyzedAt:        { type: Date }
 }, { _id: false });
 
+// A skill the AI suggests, with the veteran's own words as proof.
+const competencySuggestionSchema = new mongoose.Schema({
+  skill: { type: String },
+  quote: { type: String }
+}, { _id: false });
+
 // ── Main schema ───────────────────────────────────────────────────────────────
 
 const menteeSchema = new mongoose.Schema({
@@ -72,7 +78,11 @@ const menteeSchema = new mongoose.Schema({
   readinessAnalysis:    { type: mongoose.Schema.Types.Mixed, default: null },
   resumeBullets:        { type: mongoose.Schema.Types.Mixed, default: null },
   resumeGeneratedAt:    { type: Date, default: null },
+  // AI-written, from before December 31, 2026. Shown only as earlier suggestions (THE-165).
   resumeSkills:         { type: [String], default: [] },
+  // The skills the veteran chose. Only the veteran's own clicks change this list.
+  resumeCompetencies:   { type: [String], default: [] },
+  resumeCompetencySuggestions: { type: [competencySuggestionSchema], default: [] },
   resumeCertifications: { type: [String], default: [] },
   resumeEducation:      { type: [String], default: [] },
   resumeSummary:        { type: String, default: '' },

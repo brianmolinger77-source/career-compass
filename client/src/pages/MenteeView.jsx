@@ -982,7 +982,7 @@ export default function MenteeView() {
         {activeTab === 3 && tabUnlocked[3] && (
           <section>
             {showResumeBuilder ? (
-              <ResumeBuilder mentee={mentee} onUpdate={handleUpdate} />
+              <ResumeBuilder mentee={mentee} onUpdate={handleUpdate} onGenerated={setMentee} />
             ) : (
               <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 text-center">
                 <p className="text-gray-500 text-sm">Add at least 2 roles with content and complete your PSA to unlock the Resume Builder.</p>

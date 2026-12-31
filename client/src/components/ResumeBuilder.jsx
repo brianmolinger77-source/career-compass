@@ -41,7 +41,9 @@ function AutoTextarea({ value, onChange, placeholder, className, ariaLabel }) {
   )
 }
 
-export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }) {
+const sameSkill = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+export default function ResumeBuilder({ mentee, onUpdate, onGenerated, isMentorView = false }) {
   // ── Bullets ──────────────────────────────────────────────────────────────────
   const [isGenerating, setIsGenerating] = useState(false)
   const [generateError, setGenerateError] = useState(null)
@@ -52,10 +54,10 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
   const [isRegeneratingSummary, setIsRegeneratingSummary] = useState(false)
   const [summaryError, setSummaryError] = useState(null)
 
-  // ── Skills ───────────────────────────────────────────────────────────────────
-  const [localSkills, setLocalSkills] = useState(
-    () => mentee.resumeSkills?.length ? mentee.resumeSkills : (mentee.themes || []).slice()
-  )
+  // ── Core Competencies ────────────────────────────────────────────────────────
+  // Only what the veteran added goes on the resume. Suggestions never do.
+  const [localPicked, setLocalPicked] = useState(() => mentee.resumeCompetencies || [])
+  const [suggestions, setSuggestions] = useState(() => mentee.resumeCompetencySuggestions || [])
   const [skillInput, setSkillInput] = useState('')
 
   // ── Certs & Education ────────────────────────────────────────────────────────
@@ -68,13 +70,6 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
   const certsTimer   = useRef(null)
   const eduTimer     = useRef(null)
 
-  // On mount: persist pre-populated skills if none are saved yet
-  useEffect(() => {
-    if (!isMentorView && !mentee.resumeSkills?.length && mentee.themes?.length) {
-      schedule(skillsTimer, 'resumeSkills', mentee.themes.slice())
-    }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
   // Sync each field independently when parent data changes
   useEffect(() => {
     if (mentee.resumeBullets) setLocalBullets(mentee.resumeBullets)
@@ -83,10 +78,6 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
   useEffect(() => {
     if (mentee.resumeSummary) setLocalSummary(mentee.resumeSummary)
   }, [mentee.resumeSummary])
-
-  useEffect(() => {
-    if (mentee.resumeSkills?.length) setLocalSkills(mentee.resumeSkills)
-  }, [mentee.resumeSkills])
 
   useEffect(() => {
     if (mentee.resumeCertifications?.length) setLocalCerts(mentee.resumeCertifications)
@@ -136,16 +127,16 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
   // ── Skill handlers ───────────────────────────────────────────────────────────
   function commitSkill(raw) {
     const skill = raw.trim()
-    if (!skill || localSkills.includes(skill)) return
-    const next = [...localSkills, skill]
-    setLocalSkills(next)
-    schedule(skillsTimer, 'resumeSkills', next)
+    if (!skill || localPicked.some(p => sameSkill(p, skill))) return
+    const next = [...localPicked, skill]
+    setLocalPicked(next)
+    schedule(skillsTimer, 'resumeCompetencies', next)
   }
 
   function handleRemoveSkill(idx) {
-    const next = localSkills.filter((_, i) => i !== idx)
-    setLocalSkills(next)
-    schedule(skillsTimer, 'resumeSkills', next)
+    const next = localPicked.filter((_, i) => i !== idx)
+    setLocalPicked(next)
+    schedule(skillsTimer, 'resumeCompetencies', next)
   }
 
   function handleSkillKeyDown(e) {
@@ -153,8 +144,8 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
       e.preventDefault()
       commitSkill(skillInput)
       setSkillInput('')
-    } else if (e.key === 'Backspace' && !skillInput && localSkills.length > 0) {
-      handleRemoveSkill(localSkills.length - 1)
+    } else if (e.key === 'Backspace' && !skillInput && localPicked.length > 0) {
+      handleRemoveSkill(localPicked.length - 1)
     }
   }
 
@@ -196,10 +187,11 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
     try {
       const result = await generateResumeBullets(mentee.id)
       setLocalBullets(result.roleBullets)
-      if (result.mentee?.resumeSkills) setLocalSkills(result.mentee.resumeSkills)
+      setSuggestions(result.mentee?.resumeCompetencySuggestions || [])
       if (result.resumeSummary) setLocalSummary(result.resumeSummary)
       // The bullets were saved, but no new summary passed the server's check.
       if (result.summaryFailed) setSummaryError(SUMMARY_UNAVAILABLE)
+      if (result.mentee) onGenerated?.(result.mentee)
     } catch (err) {
       setGenerateError(aiErrorText(err, 'Resume generation unavailable right now — try again in a moment.'))
     } finally {
@@ -227,7 +219,11 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
     document.body.classList.remove('resume-print-mode')
   }
 
-  const competencies = (mentee.themes || []).filter(Boolean)
+  const competencies = isMentorView ? (mentee.resumeCompetencies || []) : localPicked
+  // The AI-written list from before the veteran chose. It has no proof to show.
+  const earlier = (mentee.resumeSkills || []).filter(Boolean).map(skill => ({ skill }))
+  const offered = [...suggestions, ...earlier].filter((s, i, all) =>
+    !localPicked.some(p => sameSkill(p, s.skill)) && all.findIndex(o => sameSkill(o.skill, s.skill)) === i)
 
   const bulletTextareaClass =
     'flex-1 text-sm text-gray-800 leading-relaxed border-b border-transparent hover:border-gray-200 focus:border-[#1F4E79] focus:outline-none bg-transparent py-0.5 transition-colors resize-none overflow-hidden'
@@ -331,16 +327,78 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
             </section>
 
             {/* ── Core Competencies ────────────────────────────────────────── */}
-            {competencies.length > 0 && (
-              <section>
-                <ResumeSection>Core Competencies</ResumeSection>
-                <div className="flex flex-wrap gap-x-6 gap-y-1">
-                  {competencies.map((c, i) => (
-                    <span key={i} className="text-sm text-gray-800">• {c}</span>
-                  ))}
+            <section className={competencies.length === 0 ? 'no-print' : ''}>
+              <ResumeSection>Core Competencies</ResumeSection>
+              <div className="flex flex-wrap items-center gap-2">
+                {competencies.map((skill, i) => (
+                  <span
+                    key={skill}
+                    className="inline-flex items-center gap-1 bg-gray-100 text-gray-800 text-sm px-3 py-1 rounded-full"
+                  >
+                    {skill}
+                    {!isMentorView && (
+                      <button
+                        onClick={() => handleRemoveSkill(i)}
+                        aria-label={`Remove skill: ${skill}`}
+                        className="no-print ml-0.5 text-gray-500 hover:text-red-500 leading-none font-bold"
+                        title="Remove skill"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                ))}
+
+                {!isMentorView && (
+                  <input
+                    type="text"
+                    value={skillInput}
+                    onChange={e => setSkillInput(e.target.value)}
+                    onKeyDown={handleSkillKeyDown}
+                    onBlur={() => {
+                      if (skillInput.trim()) { commitSkill(skillInput); setSkillInput('') }
+                    }}
+                    aria-label="Add a skill"
+                    placeholder="+ Add skill"
+                    className="no-print text-sm text-gray-500 placeholder-gray-400 border border-dashed border-gray-300 hover:border-[#1F4E79] focus:border-[#1F4E79] focus:outline-none rounded-full px-3 py-1 w-28 transition-colors bg-transparent"
+                  />
+                )}
+              </div>
+              {isMentorView && competencies.length === 0 && (
+                <p className="text-sm text-gray-500 italic">None added yet.</p>
+              )}
+
+              {!isMentorView && offered.length > 0 && (
+                <div className="no-print mt-4 bg-gray-50 border border-gray-200 rounded-lg p-4">
+                  <h3 className="text-sm font-bold text-gray-800">Suggested from your own words</h3>
+                  <p className="text-sm text-gray-600 mt-0.5">Add a skill only if you could back it up in an interview.</p>
+                  <ul className="mt-3 space-y-3">
+                    {offered.map(({ skill, quote }) => (
+                      <li key={skill} className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="text-sm font-semibold text-gray-800">{skill}</p>
+                          <p className="text-sm text-gray-600">
+                            {quote ? <>You wrote: “{quote}”</> : 'From your earlier list'}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => commitSkill(skill)}
+                          aria-label={`Add skill: ${skill}`}
+                          className="flex-shrink-0 text-sm font-medium text-[#1F4E79] border border-[#1F4E79] hover:bg-[#1F4E79] hover:text-white rounded-lg px-3 py-1 transition-colors"
+                        >
+                          Add
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </section>
-            )}
+              )}
+              {!isMentorView && suggestions.length === 0 && earlier.length === 0 && (
+                <p className="no-print text-sm text-gray-500 italic mt-2">
+                  No suggestions yet. Add more detail to your roles, or type a skill you want to claim.
+                </p>
+              )}
+            </section>
 
             {/* ── Professional Experience ───────────────────────────────────── */}
             <section>
@@ -405,51 +463,6 @@ export default function ResumeBuilder({ mentee, onUpdate, isMentorView = false }
                   )
                 })}
               </div>
-            </section>
-
-            {/* ── Skills ───────────────────────────────────────────────────── */}
-            <section>
-              <ResumeSection>Skills</ResumeSection>
-              <div className="flex flex-wrap items-center gap-2">
-                {localSkills.map((skill, i) => (
-                  <span
-                    key={i}
-                    className="inline-flex items-center gap-1 bg-gray-100 text-gray-800 text-sm px-3 py-1 rounded-full"
-                  >
-                    {skill}
-                    {!isMentorView && (
-                      <button
-                        onClick={() => handleRemoveSkill(i)}
-                        aria-label={`Remove skill: ${skill}`}
-                        className="no-print ml-0.5 text-gray-500 hover:text-red-500 leading-none font-bold"
-                        title="Remove skill"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-
-                {!isMentorView && (
-                  <input
-                    type="text"
-                    value={skillInput}
-                    onChange={e => setSkillInput(e.target.value)}
-                    onKeyDown={handleSkillKeyDown}
-                    onBlur={() => {
-                      if (skillInput.trim()) { commitSkill(skillInput); setSkillInput('') }
-                    }}
-                    aria-label="Add a skill"
-                    placeholder="+ Add skill"
-                    className="no-print text-sm text-gray-500 placeholder-gray-400 border border-dashed border-gray-300 hover:border-[#1F4E79] focus:border-[#1F4E79] focus:outline-none rounded-full px-3 py-1 w-28 transition-colors bg-transparent"
-                  />
-                )}
-              </div>
-              {localSkills.length === 0 && (
-                <p className={`text-xs text-gray-500 italic mt-2 ${isMentorView ? '' : 'no-print'}`}>
-                  {isMentorView ? 'No skills added yet.' : 'Type a skill above and press Enter — or generate your career story first to pre-populate from your themes.'}
-                </p>
-              )}
             </section>
 
             {/* ── Certifications & Clearances ───────────────────────────────── */}

@@ -29,7 +29,7 @@ const SCREEN_FIELDS = {
   tableStakesTags: ['Small team'],
   careerThread: 'People count on me',
   resumeBullets: { 'role-1': ['Led 30 people'] },
-  resumeSkills: ['Logistics'],
+  resumeCompetencies: ['Logistics'],
   resumeCertifications: ['PMP'],
   resumeEducation: ['BS'],
   savedJobPostingText: 'A job posting',
